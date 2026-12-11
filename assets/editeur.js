@@ -347,7 +347,8 @@ function renderPlan() {
   $('#unplace').disabled = !placed(sp);
   const sel = sp && !placed(sp) ? sp : null;
   $('#mode-hint').textContent = S.mode === 'move'
-    ? (sel ? `Cliquez sur le plan pour poser « ${sel.name} ». Glissez un point pour le déplacer.` : un.length ? 'Choisissez une photo à gauche. Glissez un point pour le déplacer.' : 'Glissez un point pour le déplacer. Quand tout est en place : 2 Relier.')
+    ? (sel ? `Cliquez sur le plan pour poser « ${sel.name} ». Glissez un point pour le déplacer.` :
+      placed(sp) ? `Point « ${sp.name} » choisi : touche Suppr (Delete) pour le retirer, ou glissez-le pour le déplacer.` : un.length ? 'Choisissez une photo à gauche. Glissez un point pour le déplacer.' : 'Glissez un point pour le déplacer. Quand tout est en place : 2 Relier.')
     : (S.from ? `Cliquez maintenant le point voisin de « ${P(S.from)?.name} ». (Deux points déjà reliés : le lien est retiré.)` : 'Cliquez un point, puis son voisin : le lien se crée. Glisser un point le déplace toujours.');
 }
 $('#plan-list').addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) { S.sel = c.dataset.id; S.mode = 'move'; S.from = null; renderPlan(); } });
