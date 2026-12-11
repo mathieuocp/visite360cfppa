@@ -344,7 +344,7 @@ function renderPlan() {
   $('#plan-h').textContent = un.length ? `Photos à placer (${un.length})` : 'Toutes les photos sont sur le plan ✓';
   $('#plan-hint').textContent = !S.photos.length ? 'Importez d’abord des photos à l’étape Photos.' :
     un.length ? 'Choisissez une photo, puis cliquez sur le plan là où elle a été prise. Vous pouvez aussi la glisser sur le plan.' :
-    'Sur le plan, tournez chaque miniature pour qu’elle montre ce qui se trouve du côté de sa flèche.';
+    'Sur le plan, cliquez une miniature pour l’agrandir, puis tournez-la pour qu’elle montre ce qui se trouve du côté de sa flèche.';
   $('#plan-list').innerHTML = un.length ? `<div class="plist">${un.map(p => `<button class="pth${p.id === S.sel ? ' sel' : ''}" draggable="true" data-id="${p.id}" title="${esc(p.sector)}"><img src="${p.thumbURL}" alt=""><span>${esc(p.name)}</span></button>`).join('')}</div>` : '';
   $('#m-move').classList.toggle('on', S.mode === 'move'); $('#m-link').classList.toggle('on', S.mode === 'link'); $('#m-draw').classList.toggle('on', S.mode === 'draw');
   $('#sk-clear').hidden = S.mode !== 'draw' || !S.sketch.length; planBox.classList.toggle('drawing', S.mode === 'draw');
@@ -360,7 +360,7 @@ function renderPlan() {
   if (seuls.length && S.mode === 'link' && !S.from) { $('#mode-hint').textContent = `Les points encerclés de jaune n’ont aucun lien : ${seuls.map(p => `« ${p.name} »`).join(', ')}. Cliquez-en un, puis son voisin.`; return; }
   $('#mode-hint').textContent = S.mode === 'move'
     ? (sel ? `Cliquez sur le plan pour poser « ${sel.name} ». Glissez un point pour le déplacer.` :
-      placed(sp) ? `Point « ${sp.name} » choisi : touche Suppr (Delete) pour le retirer, ou glissez-le pour le déplacer.` : un.length ? 'Choisissez une photo à gauche. Glissez un point pour le déplacer.' : 'Glissez le nom d’une photo pour la déplacer. Glissez dans sa miniature pour la tourner : elle doit montrer ce qui se trouve du côté de la flèche, par exemple la photo voisine. Molette : zoom.')
+      S.big ? 'Glissez dans la grande miniature pour la tourner : elle doit montrer ce qui se trouve du côté de la flèche (la photo voisine). Cliquez-la pour la rapetisser.' : placed(sp) ? `Point « ${sp.name} » choisi : touche Suppr (Delete) pour le retirer, ou glissez-le pour le déplacer.` : un.length ? 'Choisissez une photo à gauche. Glissez un point pour le déplacer.' : 'Cliquez une miniature pour l’agrandir et la tourner. Maintenez et glissez pour la déplacer.')
     : (S.from ? `Cliquez maintenant le point voisin de « ${P(S.from)?.name} ». (Deux points déjà reliés : le lien est retiré.)` : 'Cliquez un point, puis son voisin : le lien se crée. Glisser un point le déplace toujours.');
 }
 $('#plan-list').addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) { S.sel = c.dataset.id; S.mode = 'move'; S.from = null; renderPlan(); } });
@@ -455,7 +455,8 @@ function drawDraft(mouse) {                 // le trait en cours, avec un élast
 /* miniatures sur le plan : chaque photo placée montre ce qu'elle voit dans la direction de sa flèche.
    On la tourne (glisser dedans) et on zoome (molette) ; ce qu'elle montre doit être ce qui se trouve vers la flèche.
    Tourner la miniature oriente la photo : p.h = direction de la flèche − angle montré. */
-const CW = 128, CH = 64;
+const CW = 128, CH = 64, BW = 320, BH = 160;
+const dims = p => S.big === p.id ? [BW, BH] : [CW, CH];   // miniature agrandie ou non
 const smallPano = p => p._pano || (p._pano = new Promise(async ok => {
   try {
     const bmp = await createImageBitmap(p.blob), c = document.createElement('canvas'); c.width = 1024; c.height = 512;
@@ -470,17 +471,17 @@ function cardDir(p) {                       // la flèche vise la première vois
 const cardLon = p => p.h != null ? wrapA(cardDir(p) - p.h) : (p.look || 0);
 function paintCard(p) {
   const mv = planBox.querySelector(`.pcard[data-id="${p.id}"] .mv`); if (!mv) return;
-  const k = p.k || 3, W = CW * k;
+  const [w, h] = dims(p), k = p.k || 3, W = w * k;
   mv.style.backgroundSize = `${W}px ${W / 2}px`;
-  mv.style.backgroundPosition = `${CW / 2 - (cardLon(p) / TAU + .5) * W}px ${CH / 2 - W / 4}px`;
+  mv.style.backgroundPosition = `${w / 2 - (cardLon(p) / TAU + .5) * W}px ${h / 2 - W / 4}px`;
 }
 function placeCard(p) {
   const c = planBox.querySelector(`.pcard[data-id="${p.id}"]`), cone = planBox.querySelector(`.pcone[data-id="${p.id}"]`);
   if (!c || !placed(p)) return;
-  const dir = cardDir(p), R = 58;               // la carte se met derrière le point, la flèche devant
+  const [w, h] = dims(p), dir = cardDir(p), R = S.big === p.id ? 120 : 58;               // la carte se met derrière le point, la flèche devant
   c.style.left = cone.style.left = p.x * 100 + '%'; c.style.top = cone.style.top = p.y * 100 + '%';
   // reste dans le cadre du plan
-  const bw = planBox.clientWidth, bh = planBox.clientHeight, px = p.x * bw, py = p.y * bh, hw = CW / 2 + 2, hh = 44;
+  const bw = planBox.clientWidth, bh = planBox.clientHeight, px = p.x * bw, py = p.y * bh, hw = w / 2 + 2, hh = h / 2 + 12;
   const cx = Math.max(hw, Math.min(bw - hw, px - Math.sin(dir) * R)), cy = Math.max(hh, Math.min(bh - hh, py + Math.cos(dir) * R));
   c.style.transform = `translate(calc(-50% + ${cx - px}px), calc(-50% + ${cy - py}px))`;
   cone.style.transform = `rotate(${dir * D}deg)`;
@@ -489,9 +490,9 @@ function placeCard(p) {
 function drawCards() {
   const ps = S.photos.filter(placed);
   planBox.insertAdjacentHTML('beforeend', ps.map(p => `<div class="pcone${p.h != null ? ' ok' : ''}" data-id="${p.id}"></div>
-    <div class="pcard${p.id === S.sel ? ' sel' : ''}${p.h != null ? ' ok' : ''}" data-id="${p.id}">
-      <div class="nb" data-id="${p.id}" title="Glisser pour déplacer · cliquer pour choisir">${esc(p.name)}<i>${p.h != null ? '✓' : ''}</i></div>
-      <div class="mv" title="Glissez pour tourner · molette pour zoomer"></div>
+    <div class="pcard${p.id === S.sel ? ' sel' : ''}${p.id === S.big ? ' big' : ''}${p.h != null ? ' ok' : ''}" data-id="${p.id}">
+      <div class="nb" data-id="${p.id}" title="Maintenir et glisser : déplacer · cliquer : agrandir ou rapetisser">${esc(p.name)}<i>${p.h != null ? '✓' : ''}</i></div>
+      <div class="mv" title="${p.id === S.big ? 'Glissez pour tourner · cliquez pour rapetisser · molette : zoom' : 'Cliquez pour agrandir et tourner · maintenez et glissez pour déplacer'}"></div>
       <div class="zz"><button data-z="-1" aria-label="Dézoomer">−</button><button data-z="1" aria-label="Zoomer">+</button></div></div>`).join(''));
   for (const p of ps) { placeCard(p); smallPano(p).then(u => { const mv = planBox.querySelector(`.pcard[data-id="${p.id}"] .mv`); if (mv) mv.style.backgroundImage = `url("${u}")`; }); }
 }
@@ -499,7 +500,7 @@ let turn = null;
 planBox.addEventListener('pointerdown', e => {
   const z = e.target.closest('.pcard .zz button');
   if (z) { e.stopImmediatePropagation(); const p = P(z.closest('.pcard').dataset.id); p.k = Math.max(1.5, Math.min(7, (p.k || 3) * (z.dataset.z > 0 ? 1.25 : .8))); paintCard(p); saveMeta(); return; }
-  const mv = S.mode !== 'draw' && e.target.closest('.pcard .mv'); if (!mv) return;
+  const mv = S.mode !== 'draw' && e.target.closest('.pcard.big .mv'); if (!mv) return;   // seule la grande se tourne
   const p = P(mv.closest('.pcard').dataset.id);
   turn = { p, x: e.clientX, lon: cardLon(p), moved: false }; mv.setPointerCapture(e.pointerId);
 }, true);
@@ -507,26 +508,27 @@ planBox.addEventListener('pointermove', e => {
   if (!turn) return;
   const dx = e.clientX - turn.x; if (Math.abs(dx) > 3 && !turn.moved) { turn.moved = true; snap(); }
   if (!turn.moved) return;
-  const p = turn.p, lon = wrapA(turn.lon - dx / (CW * (p.k || 3)) * TAU);
+  const p = turn.p, lon = wrapA(turn.lon - dx / (dims(p)[0] * (p.k || 3)) * TAU);
   p.h = wrapA(cardDir(p) - lon); paintCard(p);
   const c = planBox.querySelector(`.pcard[data-id="${p.id}"]`); c.classList.add('ok'); c.querySelector('.nb i').textContent = '✓';
   planBox.querySelector(`.pcone[data-id="${p.id}"]`).classList.add('ok');
 }, true);
 planBox.addEventListener('pointerup', () => {
   if (!turn) return; const { p, moved } = turn; turn = null;
-  if (moved) { saveMeta(); renderNav(); } else { S.sel = p.id; renderPlan(); }
+  if (moved) { saveMeta(); renderNav(); } else { S.big = null; S.sel = p.id; renderPlan(); }   // un clic la rapetisse
 }, true);
 planBox.addEventListener('wheel', e => {
-  const mv = e.target.closest('.pcard .mv'); if (!mv) return; e.preventDefault();
+  const mv = e.target.closest('.pcard.big .mv'); if (!mv) return; e.preventDefault();
   const p = P(mv.closest('.pcard').dataset.id); p.k = Math.max(1.5, Math.min(7, (p.k || 3) * (e.deltaY < 0 ? 1.12 : .9))); paintCard(p); saveMeta();
 }, { passive: false });
 let pdrag = null;
 planBox.addEventListener('pointerdown', e => {
-  const r = planBox.getBoundingClientRect(), d = e.target.closest('.dot, .pcard .nb');
+  const r = planBox.getBoundingClientRect(), d = e.target.closest('.dot, .pcard');
   planBox.focus({ preventScroll: true });
   if (S.mode === 'draw') { drawClick(e); return; }
-  if (e.target.closest('.pcard .mv')) return;               // tourner la miniature : géré plus bas
-  if (d) { pdrag = { id: d.dataset.id, el: d, sx: e.clientX, sy: e.clientY, moved: false, snapped: false }; planBox.setPointerCapture(e.pointerId); return; }
+  if (e.target.closest('.pcard.big .mv')) return;           // tourner la grande miniature : géré plus haut
+  if (d) { pdrag = { id: d.dataset.id, el: d, card: d.classList.contains('pcard'), sx: e.clientX, sy: e.clientY, moved: false, snapped: false }; planBox.setPointerCapture(e.pointerId); return; }
+  if (S.big) { S.big = null; renderPlan(); return; }        // un clic à côté rapetisse la miniature
   if (S.mode === 'link') { S.from = null; renderPlan(); return; }
   const p = P(S.sel); if (!p || placed(p)) return;          // un point déjà placé se déplace en le glissant
   snap();
@@ -549,8 +551,9 @@ planBox.addEventListener('pointermove', e => {
   svg.insertAdjacentHTML('beforeend', S.links.map(l => { const a = P(l.a), b = P(l.b); return placed(a) && placed(b) ? `<line x1="${a.x * 100}" y1="${a.y * 100}" x2="${b.x * 100}" y2="${b.y * 100}" vector-effect="non-scaling-stroke"/>` : ''; }).join(''));
 });
 planBox.addEventListener('pointerup', () => {
-  if (!pdrag) return; const { id, moved } = pdrag; pdrag = null;
+  if (!pdrag) return; const { id, moved, card } = pdrag; pdrag = null;
   if (moved) { S.sel = id; saveMeta(); renderPlan(); return; }
+  if (card && S.mode === 'move') { S.big = S.big === id ? null : id; S.sel = id; renderPlan(); renderNav(); return; }   // un clic agrandit ou rapetisse
   if (S.mode === 'link') { if (!S.from) S.from = id; else { toggleLink(S.from, id); S.from = null; } }
   S.sel = id; renderPlan(); renderNav();
 });

@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Éditeur pour assembler une visite virtuelle à partir de photos 360. Un guide pas à pas fait clignoter l'action à faire dans chaque étape : importer et classer les photos par groupe, les placer sur un plan, cliquer une fois dans chaque photo pour l'orienter, prévisualiser, puis publier sur le site web.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Encode+Sans+Condensed:wght@600;700;800&family=Encode+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/theme.css?v=13">
+<link rel="stylesheet" href="assets/theme.css?v=14">
 <style>
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:8px max(3vw,14px);background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
 .steps{display:flex;flex-wrap:wrap;gap:4px}
@@ -36,10 +36,14 @@
 @media(max-width:860px){#v-plan .cols{grid-template-columns:minmax(0,1fr)}}
 #v-plan #plan-list{max-height:calc(100vh - 260px)}
 .pcard{position:absolute;z-index:3;width:128px;background:var(--paper);border:2px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 3px 10px rgb(0 0 0/.25)}
-.pcard.sel{border-color:var(--acc)}
+.pcard.sel{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc),0 3px 10px rgb(0 0 0/.3);z-index:4}
+.pcard.big{width:320px;z-index:6}
+.pcard.big .mv{width:320px;height:160px;cursor:ew-resize}
+.pcard.big .nb{font-size:13px;padding:3px 8px}
+.pcard{cursor:move}
 .pcard .nb{font-size:11.5px;font-weight:700;padding:1px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:move;display:flex;gap:4px}
 .pcard .nb i{font-style:normal;color:var(--ok);margin-left:auto}
-.pcard .mv{width:128px;height:64px;background:#222 repeat-x;cursor:ew-resize;touch-action:none}
+.pcard .mv{width:128px;height:64px;background:#222 repeat-x;cursor:pointer;touch-action:none}
 .pcard .zz{position:absolute;right:3px;bottom:3px;display:flex;gap:2px;opacity:0;transition:opacity .15s}
 .pcard:hover .zz{opacity:1}
 .pcard .zz button{width:22px;height:22px;border:0;border-radius:5px;background:rgb(0 0 0/.65);color:#fff;font-weight:700;cursor:pointer;padding:0;line-height:1}
@@ -240,7 +244,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   </nav>
   <span class="save" id="save"></span>
   <!-- VERSION : à changer à chaque mise à jour de l'éditeur (à retirer à la fin du projet) -->
-  <span class="ver" title="Version de l’éditeur, pour suivre son évolution">Version 13 · 11 déc., 16 h 35</span>
+  <span class="ver" title="Version de l’éditeur, pour suivre son évolution">Version 14 · 11 déc., 16 h 38</span>
   <button class="btn sm" id="help" title="Afficher l’aide de cette étape">? Aide</button>
 </header>
 
@@ -407,9 +411,9 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   <button class="coff" id="coach-off">Je n’ai plus besoin d’aide pour cette étape</button>
 </div>
 
-<script src="assets/catalogue.js?v=13"></script>
-<script src="assets/v360.js?v=13"></script>
-<script src="assets/demos.js?v=13"></script>
-<script src="assets/editeur.js?v=13"></script>
+<script src="assets/catalogue.js?v=14"></script>
+<script src="assets/v360.js?v=14"></script>
+<script src="assets/demos.js?v=14"></script>
+<script src="assets/editeur.js?v=14"></script>
 </body>
 </html>
