@@ -653,6 +653,9 @@ function coach() {
   const t = !C.welcome && !C.off.has(S.view) && TASKS[S.view]?.();
   const el = t && t.el && document.querySelector(t.el);
   if (!t || !el) { cb.hidden = true; C.el = null; C.id = ''; clearInterval(coachTimer); return; }
+  if (C.hush === S.view + ':' + t.id) {            // bulle fermée d'un clic à côté : seule l'action reste encadrée
+    el.classList.add('coach-on'); cb.hidden = true; C.el = el; C.id = C.hush; clearInterval(coachTimer); return;
+  }
   const [n, nom] = STEPS[S.view];
   $('#coach-k').textContent = `Étape ${n} sur 5 · ${nom}`;
   $('#coach-x').innerHTML = t.x;
@@ -699,8 +702,14 @@ $('#coach-off').addEventListener('click', () => {
   placeCoach();
   setTimeout(() => { if (C.off.has(S.view)) coach(); }, 4000);
 });
+// un clic à côté de la bulle la fait disparaître ; elle revient pour l'action suivante ou avec « ? Aide »
+document.addEventListener('pointerdown', e => {
+  if (C.welcome || cb.hidden || cb.contains(e.target) || e.target.closest('#help, .dm-dlg')) return;
+  C.hush = C.id; cb.hidden = true; clearInterval(coachTimer);
+}, true);
 $('#help').addEventListener('click', () => {
   if (C.welcome) return;
+  C.hush = '';
   C.off.delete(S.view);
   for (const k of [...C.ok]) if (k.startsWith(S.view + ':')) C.ok.delete(k);
   saveC(); C.id = ''; coach();
@@ -732,6 +741,7 @@ function place(el) {
   box.style.left = Math.max(m, Math.min(W - bw - m, r.left)) + 'px';
 }
 $('#tour-n').addEventListener('click', endWelcome);
+tourEl.addEventListener('click', e => { if (!box.contains(e.target)) endWelcome(); });   // un clic à côté ferme aussi le mot de bienvenue
 addEventListener('keydown', e => { if (C.welcome && e.key === 'Escape') endWelcome(); });
 addEventListener('resize', () => { if (C.welcome) place($('#steps')); });
 

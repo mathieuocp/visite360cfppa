@@ -24,6 +24,7 @@
 .panel{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px}
 .panel h2{font-size:26px}.panel h3{font-size:20px}
 .sticky{position:sticky;top:76px}
+#plan-list{max-height:26vh;overflow:auto}
 @media(max-width:860px){.sticky{position:static}}
 .hint{color:var(--mute);font-size:15px;margin:6px 0 0}
 .lead{background:var(--paper);border-left:4px solid var(--brand);border-radius:0 10px 10px 0;padding:12px 16px;margin:0 0 16px;font-size:16px;max-width:75ch}
@@ -103,6 +104,7 @@ details.help li{margin:4px 0}
 /* mot de bienvenue */
 #tour{position:fixed;inset:0;z-index:100;display:none}
 #tour.on{display:block}
+#tour{cursor:pointer}#tour-box{cursor:auto}
 #tour-hole{position:fixed;border-radius:12px;box-shadow:0 0 0 200vmax rgb(10 14 20/.62);transition:all .25s;pointer-events:none}
 @media(prefers-reduced-motion:reduce){#tour-hole{transition:none}}
 #tour-box{position:fixed;width:min(400px,calc(100vw - 24px));background:var(--paper);color:var(--ink);border-radius:14px;padding:18px 18px 14px;box-shadow:0 20px 50px rgb(0 0 0/.4)}
@@ -210,10 +212,6 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 <section class="view" id="v-photos">
   <p class="lead"><b>Étape 1 — Photos.</b> Importez les photos 360, puis classez-les : un groupe par secteur, dans l'ordre où on les visite. Cliquez une photo pour la voir en grand et reconnaître l'endroit.</p>
   <div class="cols">
-    <div class="sticky">
-      <div class="vslot" id="slot-photos"></div>
-      <p class="hint">Glissez dans la photo pour regarder autour. Molette, pincement ou boutons +/− pour zoomer.</p>
-    </div>
     <div>
       <div class="drop" id="drop">
         <h2 style="font-size:26px">Importer les photos 360</h2>
@@ -238,6 +236,10 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
       <div id="sections"></div>
       <div class="tools" style="margin-top:28px"><button class="btn sm danger" id="wipe">Tout effacer de cet ordinateur</button></div>
     </div>
+    <div class="sticky">
+      <div class="vslot" id="slot-photos"></div>
+      <p class="hint">Glissez dans la photo pour regarder autour. Molette, pincement ou boutons +/− pour zoomer.</p>
+    </div>
   </div>
 </section>
 
@@ -245,12 +247,12 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   <p class="lead"><b>Étape 2 — Plan.</b> Chaque photo a été prise à un endroit : mettez un point à cet endroit sur le plan. Puis reliez les photos voisines — celles où l'on peut marcher de l'une à l'autre. Chaque lien deviendra une flèche dans la visite.</p>
   <div class="cols">
     <div class="sticky">
-      <div class="vslot" id="slot-plan"></div>
-      <div class="panel" style="margin-top:12px" id="plan-panel">
+      <div class="panel" id="plan-panel">
         <h3>Photos à placer</h3>
         <p class="hint" id="plan-hint"></p>
         <div id="plan-list"></div>
       </div>
+      <div class="vslot" id="slot-plan" style="margin-top:12px"></div>
     </div>
     <div>
       <div class="tools" style="margin-top:0">
