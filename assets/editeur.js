@@ -10,7 +10,7 @@ const store = {
 };
 
 /* ---------- état ---------- */
-const S = { photos: [], links: [], sketch: [], draft: null, planBlob: null, planURL: null, planA: 4 / 3, title: '', empties: [], ginfo: {}, site: {},
+const S = { north: 0, pz: 1, photos: [], links: [], sketch: [], draft: null, planBlob: null, planURL: null, planA: 4 / 3, title: '', empties: [], ginfo: {}, site: {},
   sel: null, view: 'photos', mode: 'move', from: null, oSel: null, oTarget: null, vCur: null };
 const G = geo(S);
 const { P, placed, bearing, nbrs, offset } = G;
@@ -41,9 +41,9 @@ function saveMeta() {
   clearTimeout(saveT); $('#save').textContent = 'Enregistrement…';
   saveT = setTimeout(async () => {
     const info = {};
-    for (const p of S.photos) info[p.id] = { x: p.x, y: p.y, sector: p.sector, name: p.name, order: p.order, demo: p.demo || undefined, h: p.h ?? undefined, k: p.k ?? undefined };
+    for (const p of S.photos) info[p.id] = { hm: p.hm || undefined, x: p.x, y: p.y, sector: p.sector, name: p.name, order: p.order, demo: p.demo || undefined, h: p.h ?? undefined, k: p.k ?? undefined };
     try {
-      await tx('meta', 'readwrite', s => s.put({ links: S.links, sketch: S.sketch, planA: S.planA, title: S.title, info, ginfo: S.ginfo, site: S.site }, 'state'));
+      await tx('meta', 'readwrite', s => s.put({ north: S.north, links: S.links, sketch: S.sketch, planA: S.planA, title: S.title, info, ginfo: S.ginfo, site: S.site }, 'state'));
       $('#save').textContent = db ? 'Enregistré sur cet ordinateur' : 'Non enregistré (stockage indisponible)';
     } catch (e) { $('#save').textContent = 'Échec de l’enregistrement'; }
   }, 300);
@@ -66,11 +66,22 @@ async function thumbOf(blob) {
     return { thumb: await new Promise(r => c.toBlob(r, 'image/jpeg', .82)), ratio: w / h };
   } finally { URL.revokeObjectURL(url); }
 }
-async function addPhoto({ id = uid(), name, sector, blob, x = null, y = null, order, demo }) {
+// cap de la boussole écrit par la caméra (XMP GPano:PoseHeadingDegrees), en radians ; null si absent
+async function headingOf(blob) {
+  try {
+    const t = new TextDecoder('latin1').decode(await blob.slice(0, 262144).arrayBuffer());
+    const m = t.match(/PoseHeadingDegrees(?:="|>)\s*(-?[\d.]+)/);
+    const d = m ? parseFloat(m[1]) : NaN;
+    return Number.isFinite(d) && d !== 0 ? d * Math.PI / 180 : null;   // 0 pile : souvent une caméra sans boussole
+  } catch (_) { return null; }
+}
+async function addPhoto({ id = uid(), name, sector, blob, x = null, y = null, order, demo, head }) {
   const { thumb, ratio } = await thumbOf(blob);
-  const p = { id, name, sector, blob, thumb, thumbURL: URL.createObjectURL(thumb), x, y, order, demo: !!demo };
+  if (head === undefined) head = await headingOf(blob);
+  const p = { id, name, sector, blob, thumb, thumbURL: URL.createObjectURL(thumb), x, y, order, demo: !!demo, head };
+  if (head != null) p.h = wrapA(head - S.north);
   S.photos.push(p);
-  await tx('photos', 'readwrite', s => s.put({ id: p.id, name: p.name, blob: p.blob, thumb: p.thumb, demo: p.demo }));
+  await tx('photos', 'readwrite', s => s.put({ id: p.id, name: p.name, blob: p.blob, thumb: p.thumb, demo: p.demo, head: p.head }));
   return { p, ratio };
 }
 async function importFiles(files) {
@@ -110,7 +121,7 @@ $('#demo-load').addEventListener('click', async () => {
     let n = 0;
     for (const e of ex) {
       const name = e.f.replace('.jpg', '');
-      await addPhoto({ name, sector: EXG[e.n], blob: e.blob, order: 2e6 + n++, demo: true });
+      await addPhoto({ name, sector: EXG[e.n], blob: e.blob, order: 2e6 + n++, demo: true, head: e.f === 'IMG_0457.jpg' ? null : e.h });   // une sans boussole, pour pratiquer
     }
     for (const g of new Set(Object.values(EXG))) S.ginfo[g] = { secteur: 'Autres lieux', desc: 'Groupe d’exemple pour pratiquer : il n’est jamais publié.', url: '' };
     sortPhotos(); renumber(); if (!S.sel) S.sel = S.photos[0].id;
@@ -337,8 +348,8 @@ function renderPlan() {
   coachSoon();
   V.st.onView = null;
   const sp = P(S.sel);
-  planBox.style.maxWidth = Math.max(360, (innerHeight - 340) * S.planA) + 'px';   // le plan tient dans l'écran
   planHTML(planBox, S, S.planURL, { sel: S.sel, from: S.from });
+  sizePlan();
   drawCards();
   const un = S.photos.filter(p => !placed(p));
   $('#plan-h').textContent = un.length ? `Photos à placer (${un.length})` : 'Toutes les photos sont sur le plan ✓';
@@ -350,7 +361,6 @@ function renderPlan() {
   $('#sk-clear').hidden = S.mode !== 'draw' || !S.sketch.length; planBox.classList.toggle('drawing', S.mode === 'draw');
   drawDraft();
   $('#undo').disabled = !undoStack.length;
-  $('#unplace').disabled = !placed(sp);
   const sel = sp && !placed(sp) ? sp : null;
   // points sans aucun lien : encerclés de jaune (on ne pourra pas s'y rendre par une flèche)
   const seuls = S.links.length ? S.photos.filter(p => placed(p) && !S.links.some(l => l.a === p.id || l.b === p.id)) : [];
@@ -384,7 +394,6 @@ $('#sk-clear').addEventListener('click', e => {
   snap(); S.sketch = []; S.draft = null; saveMeta(); renderPlan();
 });
 $('#m-link').addEventListener('click', () => { endDraft(); S.mode = 'link'; S.from = null; if (!placed(P(S.sel))) S.sel = S.photos.find(placed)?.id || S.sel; renderPlan(); });
-$('#unplace').addEventListener('click', () => unplace(S.sel));
 $('#undo').addEventListener('click', undo);
 let armRe = 0;
 $('#replan').addEventListener('click', e => {
@@ -431,7 +440,7 @@ function toggleLink(a, b) {
 const GRID = 24;
 function gridPt(e) {
   const r = planBox.getBoundingClientRect();
-  const gx = Math.round((e.clientX - r.left) / GRID) * GRID, gy = Math.round((e.clientY - r.top) / GRID) * GRID;
+  const g = GRID * S.pz, gx = Math.round((e.clientX - r.left) / g) * g, gy = Math.round((e.clientY - r.top) / g) * g;
   return { x: Math.max(0, Math.min(1, gx / r.width)), y: Math.max(0, Math.min(1, gy / r.height)) };
 }
 function drawClick(e) {
@@ -456,7 +465,8 @@ function drawDraft(mouse) {                 // le trait en cours, avec un élast
    On la tourne (glisser dedans) et on zoome (molette) ; ce qu'elle montre doit être ce qui se trouve vers la flèche.
    Tourner la miniature oriente la photo : p.h = direction de la flèche − angle montré. */
 const CW = 128, CH = 64, BW = 320, BH = 160;
-const dims = p => S.big === p.id ? [BW, BH] : [CW, CH];   // miniature agrandie ou non
+const cz = () => Math.min(2, Math.max(1, S.pz));               // les miniatures grossissent un peu avec le zoom
+const dims = p => S.big === p.id ? [BW, BH] : [CW * cz(), CH * cz()];   // miniature agrandie ou non
 const smallPano = p => p._pano || (p._pano = new Promise(async ok => {
   try {
     const bmp = await createImageBitmap(p.blob), c = document.createElement('canvas'); c.width = 1024; c.height = 512;
@@ -478,7 +488,8 @@ function paintCard(p) {
 function placeCard(p) {
   const c = planBox.querySelector(`.pcard[data-id="${p.id}"]`), cone = planBox.querySelector(`.pcone[data-id="${p.id}"]`);
   if (!c || !placed(p)) return;
-  const [w, h] = dims(p), dir = cardDir(p), R = S.big === p.id ? 120 : 58;               // la carte se met derrière le point, la flèche devant
+  const [w, h] = dims(p), dir = cardDir(p), R = S.big === p.id ? 120 : 58 * cz();               // la carte se met derrière le point, la flèche devant
+  c.style.width = w + 'px'; const mv = c.querySelector('.mv'); mv.style.width = w + 'px'; mv.style.height = h + 'px';
   c.style.left = cone.style.left = p.x * 100 + '%'; c.style.top = cone.style.top = p.y * 100 + '%';
   // reste dans le cadre du plan
   const bw = planBox.clientWidth, bh = planBox.clientHeight, px = p.x * bw, py = p.y * bh, hw = w / 2 + 2, hh = h / 2 + 12;
@@ -509,7 +520,7 @@ planBox.addEventListener('pointermove', e => {
   const dx = e.clientX - turn.x; if (Math.abs(dx) > 3 && !turn.moved) { turn.moved = true; snap(); }
   if (!turn.moved) return;
   const p = turn.p, lon = wrapA(turn.lon - dx / (dims(p)[0] * (p.k || 3)) * TAU);
-  p.h = wrapA(cardDir(p) - lon); paintCard(p);
+  p.h = wrapA(cardDir(p) - lon); p.hm = true; paintCard(p);
   const c = planBox.querySelector(`.pcard[data-id="${p.id}"]`); c.classList.add('ok'); c.querySelector('.nb i').textContent = '✓';
   planBox.querySelector(`.pcone[data-id="${p.id}"]`).classList.add('ok');
 }, true);
@@ -518,16 +529,59 @@ planBox.addEventListener('pointerup', () => {
   if (moved) { saveMeta(); renderNav(); } else { S.big = null; S.sel = p.id; renderPlan(); }   // un clic la rapetisse
 }, true);
 planBox.addEventListener('wheel', e => {
-  const mv = e.target.closest('.pcard.big .mv'); if (!mv) return; e.preventDefault();
+  const mv = e.target.closest('.pcard.big .mv'); e.preventDefault();
+  if (!mv) { zoomPlan(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); return; }
   const p = P(mv.closest('.pcard').dataset.id); p.k = Math.max(1.5, Math.min(7, (p.k || 3) * (e.deltaY < 0 ? 1.12 : .9))); paintCard(p); saveMeta();
 }, { passive: false });
-let pdrag = null;
+let pdrag = null, pan = null;
+/* ---------- taille et zoom du plan ---------- */
+function sizePlan() {
+  const sc = $('#plan-scroll'), aw = $('#plan-stage').parentElement.clientWidth || 800;
+  const ah = Math.max(300, innerHeight - (sc.getBoundingClientRect().top + scrollY) - 14);   // le plan tient dans l'écran
+  sc.style.maxHeight = ah + 'px';
+  const base = Math.min(aw, ah * S.planA);
+  planBox.style.width = Math.round(base * S.pz) + 'px';
+  if (!S.planURL) planBox.style.backgroundSize = `${GRID * S.pz}px ${GRID * S.pz}px`;
+  $('#pz-fit').textContent = Math.round(S.pz * 100) + ' %';
+  $('#north svg').style.transform = `rotate(${-S.north * D}deg)`;
+}
+function zoomPlan(f, cx, cy) {
+  const sc = $('#plan-scroll'), z = Math.max(1, Math.min(4, S.pz * f)); if (z === S.pz) return;
+  const r = planBox.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+  if (cx == null) { cx = sr.left + sr.width / 2; cy = sr.top + sr.height / 2; }
+  const u = (cx - r.left) / r.width, v = (cy - r.top) / r.height;
+  S.pz = z; renderPlan();
+  const r2 = planBox.getBoundingClientRect();
+  sc.scrollLeft += r2.left + u * r2.width - cx; sc.scrollTop += r2.top + v * r2.height - cy;
+}
+$('#pz-in').addEventListener('click', () => zoomPlan(1.25));
+$('#pz-out').addEventListener('click', () => zoomPlan(.8));
+$('#pz-fit').addEventListener('click', () => { S.pz = 1; renderPlan(); });
+/* ---------- boussole : le nord du plan ---------- */
+function setNorth(n) {
+  S.north = wrapA(n);
+  for (const p of S.photos) if (p.head != null && !p.hm) { p.h = wrapA(p.head - S.north); placeCard(p); }
+  $('#north svg').style.transform = `rotate(${-S.north * D}deg)`;
+}
+let nturn = null;
+$('#north').addEventListener('pointerdown', e => { nturn = true; e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault(); });
+$('#north').addEventListener('pointermove', e => {
+  if (!nturn) return; const r = e.currentTarget.getBoundingClientRect();
+  setNorth(-Math.atan2(e.clientX - r.left - r.width / 2, -(e.clientY - r.top - r.height / 2)));
+});
+$('#north').addEventListener('pointerup', () => { if (!nturn) return; nturn = null; saveMeta(); renderNav(); });
+$('#north').addEventListener('dblclick', () => { setNorth(0); saveMeta(); });
 planBox.addEventListener('pointerdown', e => {
   const r = planBox.getBoundingClientRect(), d = e.target.closest('.dot, .pcard');
   planBox.focus({ preventScroll: true });
   if (S.mode === 'draw') { drawClick(e); return; }
   if (e.target.closest('.pcard.big .mv')) return;           // tourner la grande miniature : géré plus haut
   if (d) { pdrag = { id: d.dataset.id, el: d, card: d.classList.contains('pcard'), sx: e.clientX, sy: e.clientY, moved: false, snapped: false }; planBox.setPointerCapture(e.pointerId); return; }
+  const sc = $('#plan-scroll');                              // glisser dans le vide : on promène le plan
+  pan = { sx: e.clientX, sy: e.clientY, l: sc.scrollLeft, t: sc.scrollTop, moved: false }; planBox.setPointerCapture(e.pointerId);
+});
+function emptyClick(e) {
+  const r = planBox.getBoundingClientRect();
   if (S.big) { S.big = null; renderPlan(); return; }        // un clic à côté rapetisse la miniature
   if (S.mode === 'link') { S.from = null; renderPlan(); return; }
   const p = P(S.sel); if (!p || placed(p)) return;          // un point déjà placé se déplace en le glissant
@@ -536,9 +590,13 @@ planBox.addEventListener('pointerdown', e => {
   const next = nextUnplaced(p);
   S.sel = next ? next.id : p.id;
   renderPlan(); renderNav();
-});
+}
 planBox.addEventListener('pointermove', e => {
   if (S.mode === 'draw') { if (S.draft) drawDraft(gridPt(e)); return; }
+  if (pan) {
+    const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy; if (Math.hypot(dx, dy) > 5) pan.moved = true;
+    if (pan.moved) { const sc = $('#plan-scroll'); sc.scrollLeft = pan.l - dx; sc.scrollTop = pan.t - dy; } return;
+  }
   if (!pdrag) return;
   if (Math.hypot(e.clientX - pdrag.sx, e.clientY - pdrag.sy) > 5) pdrag.moved = true;
   if (!pdrag.moved) return;                                   // glisser déplace le point, dans les deux modes
@@ -550,7 +608,8 @@ planBox.addEventListener('pointermove', e => {
   const svg = planBox.querySelector('svg'); svg.querySelectorAll('line').forEach(l => l.remove());
   svg.insertAdjacentHTML('beforeend', S.links.map(l => { const a = P(l.a), b = P(l.b); return placed(a) && placed(b) ? `<line x1="${a.x * 100}" y1="${a.y * 100}" x2="${b.x * 100}" y2="${b.y * 100}" vector-effect="non-scaling-stroke"/>` : ''; }).join(''));
 });
-planBox.addEventListener('pointerup', () => {
+planBox.addEventListener('pointerup', e => {
+  if (pan) { const m = pan.moved; pan = null; if (!m) emptyClick(e); return; }
   if (!pdrag) return; const { id, moved, card } = pdrag; pdrag = null;
   if (moved) { S.sel = id; saveMeta(); renderPlan(); return; }
   if (card && S.mode === 'move') { S.big = S.big === id ? null : id; S.sel = id; renderPlan(); renderNav(); return; }   // un clic agrandit ou rapetisse
@@ -577,7 +636,7 @@ function renderOrient() {
   const ns = nbrsSorted(p).filter(n => placed(n.q));
   if (!ns.find(n => n.q.id === S.oTarget)) S.oTarget = (ns.find(n => n.l[n.side] == null) || ns[0]).q.id;
   const t = P(S.oTarget);
-  $('#prompt').innerHTML = `Dans cette photo, cliquez à l’endroit où se trouve <b>${esc(t.name)}</b> (là où le trépied était placé).` +
+  $('#prompt').innerHTML = `Vous êtes à « ${esc(p.name)} ». Cliquez à l’endroit où se trouve <b>${esc(t.name)}</b> (là où le trépied était placé). Ensuite, on passe à « ${esc(t.name)} » et on regarde d’où l’on vient.` +
     (isDone(p) ? '<br><span style="opacity:.85">Photo orientée ✓ Les flèches doivent pointer vers les bonnes photos ; sinon, recliquez ou corrigez le plan.</span>' : '') +
     `<div class="chips">${ns.map(n => `<button class="chip${n.q.id === S.oTarget ? ' sel' : ''}${n.l[n.side] != null ? ' done' : ''}" data-t="${n.q.id}">${esc(n.q.name)}</button>`).join('')}</div>`;
   const o = offset(p); V.show(p);
@@ -585,8 +644,12 @@ function renderOrient() {
   V.st.onSpot = null;
   V.st.onPick = ({ lon }) => {
     const n = ns.find(n => n.q.id === S.oTarget); if (!n) return;
-    n.l[n.side] = lon; p.h = null; saveMeta();
-    const nx = ns.find(m => m.l[m.side] == null); if (nx) S.oTarget = nx.q.id;
+    n.l[n.side] = lon; p.h = null; p.hm = true; saveMeta();
+    // on marche d'une photo à l'autre : rendu chez la voisine, on regarde d'où l'on vient, puis la suivante
+    const t = n.q, back = nbrs(t).find(m => m.q.id === p.id);
+    const nextOf = q => nbrsSorted(q).find(m => placed(m.q) && m.l[m.side] == null);
+    if (back && back.l[back.side] == null) { S.oSel = t.id; S.oTarget = p.id; }
+    else { const nx = nextOf(p); if (nx) S.oTarget = nx.q.id; else { const tn = nextOf(t); if (tn) { S.oSel = t.id; S.oTarget = tn.q.id; } } }
     renderOrient(); renderNav();
   };
   planHTML($('#omini'), S, S.planURL, { sel: p.id, nb: ns.map(n => n.q.id), cone: o != null ? V.st.yaw + o : null });
@@ -603,7 +666,7 @@ $('#onext').addEventListener('click', () => {
   const nx = l.slice(i + 1).concat(l.slice(0, i)).find(p => !isDone(p));
   if (nx) { S.oSel = nx.id; S.oTarget = null; renderOrient(); } else ostep(1);
 });
-$('#oclear').addEventListener('click', () => { const p = P(S.oSel); if (!p) return; for (const n of nbrs(p)) n.l[n.side] = null; p.h = null; saveMeta(); renderOrient(); renderNav(); });
+$('#oclear').addEventListener('click', () => { const p = P(S.oSel); if (!p) return; for (const n of nbrs(p)) n.l[n.side] = null; p.hm = false; p.h = p.head != null ? wrapA(p.head - S.north) : null; saveMeta(); renderOrient(); renderNav(); });
 
 /* ---------- étape Aperçu ---------- */
 function renderApercu() {
@@ -955,10 +1018,10 @@ addEventListener('hashchange', () => go(location.hash.slice(1)));
     const [recs, meta, plan] = await Promise.all([tx('photos', 'readonly', s => s.getAll()), tx('meta', 'readonly', s => s.get('state')), tx('meta', 'readonly', s => s.get('plan'))]);
     const info = meta?.info || {};
     S.photos = (recs || []).sort(byName).map((r, i) => ({ ...r, thumbURL: URL.createObjectURL(r.thumb),
-      x: info[r.id]?.x ?? null, y: info[r.id]?.y ?? null, h: info[r.id]?.h ?? null, k: info[r.id]?.k ?? null, sector: info[r.id]?.sector || sectorOf(r.name),
+      x: info[r.id]?.x ?? null, y: info[r.id]?.y ?? null, h: info[r.id]?.h ?? null, k: info[r.id]?.k ?? null, hm: !!info[r.id]?.hm, head: r.head ?? null, sector: info[r.id]?.sector || sectorOf(r.name),
       name: info[r.id]?.name || r.name, order: info[r.id]?.order ?? i, demo: !!(r.demo || info[r.id]?.demo) }));
     sortPhotos(); renumber();
-    S.sketch = meta?.sketch || [];
+    S.sketch = meta?.sketch || []; S.north = meta?.north || 0;
     S.links = (meta?.links || []).filter(l => P(l.a) && P(l.b)); S.planA = meta?.planA || 4 / 3; S.title = meta?.title || '';
     S.ginfo = meta?.ginfo || {}; S.site = meta?.site || {};
     if (plan) { S.planBlob = plan; S.planURL = URL.createObjectURL(plan); }
