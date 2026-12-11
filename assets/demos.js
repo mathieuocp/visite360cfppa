@@ -12,10 +12,10 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- le lieu d'exemple : 4 photos en L, caméra tournée n'importe comment ---------- */
 const PL = [
-  { n: 'Soudage 01', f: 'Soudage 01.jpg', x: 0, y: 0, h: 0.4 },
-  { n: 'Soudage 02', f: 'Soudage 02.jpg', x: 0, y: -4, h: 2.3 },
-  { n: 'Soudage 03', f: 'IMG_0457.jpg', x: 0, y: -8, h: -1.3 },
-  { n: 'Corridor B', f: 'Corridor B.jpg', x: 4, y: -8, h: 3.4 },
+  { n: 'Atelier 01', f: 'Atelier 01.jpg', x: 0, y: 0, h: 0.4 },
+  { n: 'Atelier 02', f: 'Atelier 02.jpg', x: 1.2, y: -4, h: 2.3 },
+  { n: 'Atelier 03', f: 'IMG_0457.jpg', x: 0, y: -8, h: -1.3 },
+  { n: 'Corridor B', f: 'Corridor B.jpg', x: 5, y: -8, h: 3.4 },
 ];
 const LINKS = [[0, 1], [1, 2], [2, 3]];
 const bear = (a, b) => Math.atan2(b.x - a.x, -(b.y - a.y));      // 0 = nord (haut du plan)
@@ -27,10 +27,9 @@ const WORLD = [                                                    // repères f
   { x: 7, y: -8.5, w: 1.6, hg: 2.2, c: '#d0d4d8', t: 'sortie', door: 1 },
   { x: -1.5, y: -10.5, w: 2.5, hg: 1.2, c: '#b8432f', t: 'cabine' },
 ];
-const cache = {};
-function pano(i) {
-  if (cache[i]) return cache[i];
-  const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H;
+/* dessine la photo 360 (équirectangulaire 2:1) prise à l'endroit i ; W = largeur en pixels */
+function panoCanvas(i, W = 1024) {
+  const H = W / 2, k = W / 1024, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'), me = PL[i], camH = 1.5;
   const X = b => ((wrapA(b - me.h) / TAU + 0.5) % 1 + 1) % 1 * W;   // relèvement absolu → colonne
   const Y = (z, d) => H / 2 - Math.atan2(z - camH, d) / (Math.PI / 2) * (H / 2);
@@ -38,36 +37,42 @@ function pano(i) {
   g.fillStyle = sky; g.fillRect(0, 0, W, H / 2);
   const fl = g.createLinearGradient(0, H / 2, 0, H); fl.addColorStop(0, '#9aa1a6'); fl.addColorStop(1, '#5e6469');
   g.fillStyle = fl; g.fillRect(0, H / 2, W, H / 2);
-  // murs : teinte selon la direction absolue, colonnes tous les 30°
-  for (let k = 0; k < 72; k++) {
-    const b = k / 72 * TAU, x = X(b), hue = 200 + 25 * Math.sin(b * 2);
+  for (let n = 0; n < 72; n++) {                                     // murs : teinte selon la direction, colonnes tous les 30°
+    const b = n / 72 * TAU, x = X(b), hue = 200 + 25 * Math.sin(b * 2);
     g.fillStyle = `hsl(${hue} 14% ${70 + 8 * Math.cos(b)}%)`;
-    g.fillRect(x, H * 0.33, W / 72 + 1.5, H * 0.24);
-    if (k % 6 === 0) { g.fillStyle = 'rgb(60 70 80/.35)'; g.fillRect(x, H * 0.2, 4, H * 0.42); }
+    g.fillRect(x, H * 0.33, W / 72 + 1.5 * k, H * 0.24);
+    if (n % 6 === 0) { g.fillStyle = 'rgb(60 70 80/.35)'; g.fillRect(x, H * 0.2, 4 * k, H * 0.42); }
   }
   g.fillStyle = 'rgb(255 255 255/.7)';                               // néons
-  for (let k = 0; k < 8; k++) g.fillRect(X(k / 8 * TAU), H * 0.12, 60, 6);
+  for (let n = 0; n < 8; n++) g.fillRect(X(n / 8 * TAU), H * 0.12, 60 * k, 6 * k);
   const items = WORLD.map(o => ({ ...o, kind: 'w' })).concat(PL.map((o, j) => ({ ...o, kind: 't', j })).filter(o => o.j !== i));
   items.forEach(o => o.d = Math.hypot(o.x - me.x, o.y - me.y));
-  items.sort((a, b) => b.d - a.d).forEach(o => {
-    const b = bear(me, o), x = X(b), d = Math.max(o.d, 0.8);
+  g.textAlign = 'center';
+  for (const shift of [-W, 0, W]) items.slice().sort((a, b) => b.d - a.d).forEach(o => {   // dessiné 3 fois : rien n'est coupé à la jonction
+    const x = X(bear(me, o)) + shift, d = Math.max(o.d, 0.8);
     if (o.kind === 'w') {
       const half = Math.atan2(o.w / 2, d) / TAU * W, y0 = Y(o.hg, d), y1 = Y(0, d);
       g.fillStyle = o.door ? '#3a3f44' : o.c; g.fillRect(x - half, y0, half * 2, y1 - y0);
-      if (o.door) { g.strokeStyle = o.c; g.lineWidth = 5; g.strokeRect(x - half, y0, half * 2, y1 - y0); }
-      g.fillStyle = 'rgb(255 255 255/.85)'; g.font = `600 ${Math.max(11, 34 / d)}px sans-serif`; g.textAlign = 'center';
-      g.fillText(o.t, x, y0 - 6);
+      if (o.door) { g.strokeStyle = o.c; g.lineWidth = 5 * k; g.strokeRect(x - half, y0, half * 2, y1 - y0); }
+      g.fillStyle = 'rgb(255 255 255/.85)'; g.font = `600 ${Math.max(11, 34 / d) * k}px sans-serif`;
+      g.fillText(o.t, x, y0 - 6 * k);
     } else {                                                          // trépied de la photo voisine
-      const y0 = Y(camH, d), y1 = Y(0, d), sp = Math.max(6, 60 / d);
-      g.strokeStyle = '#f2b705'; g.lineWidth = Math.max(2, 9 / d);
+      const y0 = Y(camH, d), y1 = Y(0, d), sp = Math.max(6, 60 / d) * k;
+      g.strokeStyle = '#f2b705'; g.lineWidth = Math.max(2, 9 / d) * k;
       g.beginPath(); g.moveTo(x, y0); g.lineTo(x - sp, y1); g.moveTo(x, y0); g.lineTo(x + sp, y1); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke();
       g.fillStyle = '#222'; g.beginPath(); g.arc(x, y0 - sp * 0.4, sp * 0.45, 0, TAU); g.fill();
-      g.fillStyle = '#f2b705'; g.font = `700 ${Math.max(12, 44 / d)}px sans-serif`; g.textAlign = 'center';
-      g.fillText(o.n.replace('Soudage ', ''), x, y0 - sp - 8);
+      g.fillStyle = '#f2b705'; g.font = `700 ${Math.max(12, 44 / d) * k}px sans-serif`;
+      g.fillText(o.n.replace('Atelier ', ''), x, y0 - sp - 8 * k);
     }
   });
-  return cache[i] = c.toDataURL('image/jpeg', 0.82);
+  g.fillStyle = 'rgb(255 255 255/.8)'; g.font = `700 ${22 * k}px sans-serif`;   // au sol, sous la caméra
+  for (let n = 0; n < 4; n++) g.fillText(`Ici : ${me.n} (exemple)`, (n + 0.5) * W / 4, H * 0.9);
+  return c;
 }
+const cache = {};
+const pano = i => cache[i] || (cache[i] = panoCanvas(i).toDataURL('image/jpeg', 0.82));
+/* les photos d'exemple de l'éditeur, en vraies images 360 de 4096 × 2048 */
+const examplePhotos = () => Promise.all(PL.map((p, i) => new Promise(ok => panoCanvas(i, 4096).toBlob(b => ok({ ...p, blob: b }), 'image/jpeg', 0.85))));
 
 /* ---------- moteur : scène, curseur, légende ---------- */
 const CUR = '<svg viewBox="0 0 24 24" width="26" height="26"><path d="M4 2l15 11-6.5 1 3.7 7.4-2.8 1.4-3.7-7.4L4 20z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';
@@ -180,7 +185,7 @@ SCENES.importer.run = async A => {
   A.files.forEach(f => f.classList.remove('on'));
   A.cap('Le groupe est deviné d’après le nom du fichier. Un nom d’appareil photo (IMG) sera à renommer.');
   const cards = PL.map((p, i) => { const c = card(A, i, p.f.replace('.jpg', '')); c.style.opacity = 0; A.st.append(c); return c; });
-  const heads = { s: head(A, 'Soudage'), c: head(A, 'Corridor B'), x: head(A, 'IMG') };
+  const heads = { s: head(A, 'Atelier'), c: head(A, 'Corridor B'), x: head(A, 'IMG') };
   Object.values(heads).forEach(h => { h.style.opacity = 0; A.st.append(h); });
   const groups = [{ id: 's', ids: [] }, { id: 'x', ids: [] }, { id: 'c', ids: [], inline: 1 }];
   for (const [g, id] of [['s', 0], ['s', 1], ['x', 2], ['c', 3]]) {
@@ -192,7 +197,7 @@ SCENES.importer.run = async A => {
 
 SCENES.classer = A => {
   A.cards = PL.map((p, i) => A.st.appendChild(card(A, i, p.f.replace('.jpg', ''))));
-  A.heads = { s: head(A, 'Soudage'), c: head(A, 'Corridor B'), i: head(A, 'IMG') };
+  A.heads = { s: head(A, 'Atelier'), c: head(A, 'Corridor B'), i: head(A, 'IMG') };
   Object.values(A.heads).forEach(h => A.st.append(h));
   A.groups = [{ id: 's', ids: [0, 1] }, { id: 'i', ids: [2] }, { id: 'c', ids: [3] }];
   layout(A, A.groups, A.cards, A.heads, 40, 8);
@@ -200,7 +205,7 @@ SCENES.classer = A => {
 SCENES.classer.run = async A => {
   const re = () => layout(A, A.groups, A.cards, A.heads, 40, 8);
   A.cap('Renommer une photo : cliquez son nom et écrivez.');
-  await A.click(A.cards[2].nm); await A.type(A.cards[2].nm, 'Soudage 03');
+  await A.click(A.cards[2].nm); await A.type(A.cards[2].nm, 'Atelier 03');
   A.cap('Changer de groupe : glissez la carte dans un autre groupe.');
   const gh = A.cards[2].cloneNode(true); A.cards[2].style.opacity = .3;
   await A.drag(A.cards[2], { x: 40 + 2 * 104 + 48, y: 8 + 26 + 38 }, gh);
@@ -288,7 +293,7 @@ SCENES.formes.run = async A => {
 
 SCENES.orienter = A => {
   A.i = 1; A.view = strip(A, 1, 400, 250); Object.assign(A.view.style, { left: '16px', top: '60px' });
-  A.pr = A.el('dm-prompt', 'Cliquez où se trouve <b>Soudage 01</b>', { left: '16px', top: '14px', width: '400px' });
+  A.pr = A.el('dm-prompt', 'Cliquez où se trouve <b>Atelier 01</b>', { left: '16px', top: '14px', width: '400px' });
   A.pl = plan(A, 436, 60, 190);
   A.ds = dots(A, A.pl, 190, PL, false); A.ds[1].classList.add('sel');
   LINKS.forEach(([a, b]) => line(A.pl, A.ds[a], A.ds[b]));
@@ -305,7 +310,7 @@ SCENES.orienter.run = async A => {
   A.view.set(0.9);
   A.cap('Le cône sur le plan ne pointe pas du bon côté : la caméra était tournée autrement.');
   await A.sleep(1800);
-  A.cap('Glissez dans la photo pour trouver l’endroit où était Soudage 01.');
+  A.cap('Glissez dans la photo pour trouver l’endroit où était Atelier 01.');
   const target = A.wrapA(A.bear(me, PL[0]) - me.h);                  // où se trouve le trépied 01 dans la photo
   await A.move({ x: 300, y: 200 }); A.st.querySelector('.dm-cur').classList.add('down');
   const steps = 3, start = A.view.look, d = A.wrapA(target - start);
@@ -316,7 +321,7 @@ SCENES.orienter.run = async A => {
   off.v = me.h; spots.forEach(s => s.on = true); A.view.set(A.view.look, 500);
   A.ok.style.opacity = 1; A.pr.innerHTML = 'Les flèches de <b>toutes</b> les voisines sont placées.';
   await A.sleep(1400);
-  A.cap('Tournez : le cône suit votre regard, et la flèche Soudage 03 tombe sur son trépied.');
+  A.cap('Tournez : le cône suit votre regard, et la flèche Atelier 03 tombe sur son trépied.');
   const t3 = A.wrapA(A.bear(me, PL[2]) - me.h);
   A.view.set(t3, 2600); await A.sleep(2900);
 };
@@ -342,5 +347,5 @@ function open(name) {
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-demo]'); if (b) open(b.dataset.demo); });
 
-window.Demo = { mount, open, TITLES, texte: () => store.get('v360-demo-texte') === '1', setTexte: v => store.set('v360-demo-texte', v ? '1' : '0') };
+window.Demo = { mount, open, examplePhotos, TITLES, texte: () => store.get('v360-demo-texte') === '1', setTexte: v => store.set('v360-demo-texte', v ? '1' : '0') };
 })();

@@ -167,6 +167,8 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 .dm-tt{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--mute);cursor:pointer}
 .demo-btn{border:0;background:none;color:var(--blue);font-weight:700;cursor:pointer;min-height:36px;padding:0 6px;font-size:15px}
 .demo-btn::before{content:"▶ ";color:var(--acc)}
+.demo-btn.ex::before{content:none}.demo-btn.ex{text-decoration:underline;padding:0 2px}
+.badges span.ex{background:#8a5a00}
 #tour-box.wide{width:min(600px,calc(100vw - 24px))}
 #tour-box .tdemo{margin:4px 0 8px}
 #tour-box details.tx summary{cursor:pointer;color:var(--blue);font-weight:600;min-height:32px;display:flex;align-items:center}
@@ -207,6 +209,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
           <button class="btn" id="loadpub">Reprendre la visite publiée</button>
           <button class="demo-btn" data-demo="importer">Voir comment</button>
         </div>
+        <p style="margin:10px 0 0;font-size:15px">Pas encore de photos ? <button class="demo-btn ex" id="demo-load">Pratiquer avec des photos d’exemple</button></p>
         <p id="imp" style="margin:10px 0 0" aria-live="polite"></p>
       </div>
       <div class="tools" id="ptools">
@@ -216,6 +219,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
         <button class="btn sm" id="sortname">Photos A → Z</button>
         <button class="btn sm" id="newgroup">+ Nouveau groupe</button>
         <button class="demo-btn" data-demo="classer">Voir comment classer</button>
+        <button class="btn sm" id="demo-del" hidden>Retirer les photos d’exemple</button>
       </div>
       <div id="sections"></div>
       <div class="tools" style="margin-top:28px"><button class="btn sm danger" id="wipe">Tout effacer de cet ordinateur</button></div>

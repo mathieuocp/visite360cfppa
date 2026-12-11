@@ -14,7 +14,7 @@ const S = { photos: [], links: [], planBlob: null, planURL: null, planA: 4 / 3, 
   sel: null, view: 'photos', mode: 'move', from: null, oSel: null, oTarget: null, vCur: null };
 const G = geo(S);
 const { P, placed, bearing, nbrs, offset } = G;
-const sortPhotos = () => S.photos.sort((a, b) => a.order - b.order);
+const sortPhotos = () => S.photos.sort((a, b) => (!!a.demo - !!b.demo) || a.order - b.order);   // les exemples restent à la fin
 const renumber = () => S.photos.forEach((p, i) => p.order = i);
 const nbrsSorted = p => nbrs(p).sort((m, n) => m.q.order - n.q.order);
 /* infos d'un groupe : secteur de formation, description et lien vers le programme */
@@ -41,7 +41,7 @@ function saveMeta() {
   clearTimeout(saveT); $('#save').textContent = 'Enregistrement…';
   saveT = setTimeout(async () => {
     const info = {};
-    for (const p of S.photos) info[p.id] = { x: p.x, y: p.y, sector: p.sector, name: p.name, order: p.order };
+    for (const p of S.photos) info[p.id] = { x: p.x, y: p.y, sector: p.sector, name: p.name, order: p.order, demo: p.demo || undefined };
     try {
       await tx('meta', 'readwrite', s => s.put({ links: S.links, planA: S.planA, title: S.title, info, ginfo: S.ginfo, site: S.site }, 'state'));
       $('#save').textContent = db ? 'Enregistré sur cet ordinateur' : 'Non enregistré (stockage indisponible)';
@@ -66,11 +66,11 @@ async function thumbOf(blob) {
     return { thumb: await new Promise(r => c.toBlob(r, 'image/jpeg', .82)), ratio: w / h };
   } finally { URL.revokeObjectURL(url); }
 }
-async function addPhoto({ id = uid(), name, sector, blob, x = null, y = null, order }) {
+async function addPhoto({ id = uid(), name, sector, blob, x = null, y = null, order, demo }) {
   const { thumb, ratio } = await thumbOf(blob);
-  const p = { id, name, sector, blob, thumb, thumbURL: URL.createObjectURL(thumb), x, y, order };
+  const p = { id, name, sector, blob, thumb, thumbURL: URL.createObjectURL(thumb), x, y, order, demo: !!demo };
   S.photos.push(p);
-  await tx('photos', 'readwrite', s => s.put({ id: p.id, name: p.name, blob: p.blob, thumb: p.thumb }));
+  await tx('photos', 'readwrite', s => s.put({ id: p.id, name: p.name, blob: p.blob, thumb: p.thumb, demo: p.demo }));
   return { p, ratio };
 }
 async function importFiles(files) {
@@ -98,6 +98,34 @@ const drop = $('#drop');
 ['dragover', 'dragenter'].forEach(t => drop.addEventListener(t, e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); drop.classList.add('over'); } }));
 ['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
 drop.addEventListener('drop', e => { e.preventDefault(); importFiles(e.dataTransfer.files); });
+
+/* ---------- photos d'exemple : pour pratiquer, jamais publiées ---------- */
+const pub = () => S.photos.filter(p => !p.demo);
+const EXG = { 'Atelier 01': 'Exemple · Atelier', 'Atelier 02': 'Exemple · Atelier', 'Atelier 03': 'Exemple · À classer', 'Corridor B': 'Exemple · Corridor' };
+$('#demo-load').addEventListener('click', async () => {
+  if (S.photos.some(p => p.demo)) { $('#imp').textContent = 'Les photos d’exemple sont déjà là, en bas de la liste.'; return; }
+  $('#imp').textContent = 'Préparation des photos d’exemple…';
+  try {
+    const ex = await Demo.examplePhotos();
+    let n = 0;
+    for (const e of ex) {
+      const name = e.f.replace('.jpg', '');
+      await addPhoto({ name, sector: EXG[e.n], blob: e.blob, order: 2e6 + n++, demo: true });
+    }
+    for (const g of new Set(Object.values(EXG))) S.ginfo[g] = { secteur: 'Autres lieux', desc: 'Groupe d’exemple pour pratiquer : il n’est jamais publié.', url: '' };
+    sortPhotos(); renumber(); if (!S.sel) S.sel = S.photos[0].id;
+    $('#imp').textContent = '4 photos d’exemple ajoutées en bas de la liste. Elles servent à pratiquer et ne seront jamais publiées.';
+    saveMeta(); render();
+  } catch (e) { $('#imp').textContent = 'Impossible de préparer les photos d’exemple.'; }
+});
+$('#demo-del').addEventListener('click', async () => {
+  for (const p of S.photos.filter(p => p.demo)) { URL.revokeObjectURL(p.thumbURL); V.forget(p.id); try { await tx('photos', 'readwrite', s => s.delete(p.id)); } catch (_) {} }
+  const ids = new Set(S.photos.filter(p => p.demo).map(p => p.id));
+  S.photos = S.photos.filter(p => !p.demo); S.links = S.links.filter(l => !ids.has(l.a) && !ids.has(l.b)); renumber();
+  for (const g of Object.values(EXG)) delete S.ginfo[g];
+  if (ids.has(S.sel)) S.sel = S.photos[0]?.id || null;
+  $('#imp').textContent = 'Photos d’exemple retirées.'; saveMeta(); render();
+});
 
 /* ---------- reprendre la visite publiée ---------- */
 let armLoad = 0;
@@ -142,6 +170,7 @@ function renderPhotos() {
   gList = groups(S.photos).concat(S.empties.filter(g => !S.photos.some(p => p.sector === g)).map(g => [g, []]));
   const names = gList.map(g => g[0]);
   $('#ptools').style.display = S.photos.length ? '' : 'none';
+  $('#demo-del').hidden = !S.photos.some(p => p.demo);
   $('#sections').innerHTML = (S.photos.length ? '' : '<p class="empty">Aucune photo pour l’instant.</p>') +
     `<datalist id="secl">${names.map(s => `<option value="${esc(s)}">`).join('')}</datalist>` +
     gList.map(([g, ps], gi) => `<div class="sec" data-gi="${gi}">
@@ -157,7 +186,7 @@ function renderPhotos() {
       </div>
       <div class="grid">${ps.length ? ps.map((p, i) => `
         <div class="card${p.id === S.sel ? ' sel' : ''}" draggable="true" data-id="${p.id}">
-          <div class="badges">${placed(p) ? '<span>placée</span>' : ''}${offset(p) != null ? '<span class="ok">orientée</span>' : ''}</div>
+          <div class="badges">${p.demo ? '<span class="ex">exemple</span>' : ''}${placed(p) ? '<span>placée</span>' : ''}${offset(p) != null ? '<span class="ok">orientée</span>' : ''}</div>
           <img src="${p.thumbURL}" alt="Aperçu de ${esc(p.name)}" draggable="false">
           <input class="fld nm" value="${esc(p.name)}" data-name="${p.id}" aria-label="Nom de la photo">
           <input class="fld" list="secl" value="${esc(p.sector)}" data-sec="${p.id}" aria-label="Groupe de ${esc(p.name)}">
@@ -428,7 +457,7 @@ function renderPublier() {
   for (const k of ['intro', 'photosDate', 'adresse', 'tel', 'web']) { const el = $('#site-' + k); if (el) el.value = S.site[k] ?? (k === 'photosDate' ? '' : CFP.infos[k]); }
   if (!$('#repo').value) $('#repo').value = store.get('v360-repo') || ghRepoDefault();
   if (!$('#token').value) { let t = store.get('v360-token') || ''; if (!t) try { t = sessionStorage.getItem('v360-token') || ''; } catch (_) {} $('#token').value = t; $('#remember').checked = !!store.get('v360-token'); }
-  const ps = S.photos, pl = ps.filter(placed), ol = oList(), notOr = ol.filter(p => !isDone(p)), lonely = pl.filter(p => !nbrs(p).length);
+  const ps = pub(), nEx = S.photos.length - ps.length, pl = ps.filter(placed), ol = oList().filter(p => !p.demo), notOr = ol.filter(p => !isDone(p)), lonely = pl.filter(p => !nbrs(p).length);
   const items = [
     [ps.length > 0, ps.length ? `${ps.length} photo(s) dans ${groups(ps).length} groupe(s)` : 'Aucune photo importée'],
     [pl.length === ps.length && ps.length > 0, `${pl.length} / ${ps.length} photo(s) placée(s) sur le plan`],
@@ -437,6 +466,7 @@ function renderPublier() {
     [!lonely.length, lonely.length ? `${lonely.length} photo(s) sans lien (on ne peut pas s’y rendre avec une flèche) : ${lonely.slice(0, 4).map(p => p.name).join(', ')}` : 'Chaque photo placée a au moins un lien'],
     [!groups(ps).some(([g]) => !gi(g).secteur), (() => { const m = groups(ps).filter(([g]) => !gi(g).secteur).map(([g]) => g); return m.length ? `Groupe(s) sans secteur de formation : ${m.join(', ')}` : 'Chaque groupe a son secteur de formation'; })()],
     [true, ps[0] ? `La visite commence par « ${ps[0].name} » (la première photo du premier groupe)` : 'Point de départ : la première photo'],
+    ...(nEx ? [[true, `${nEx} photo(s) d’exemple : elles ne seront pas publiées`]] : []),
     [true, `Date de publication affichée aux visiteurs : ${new Date().toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' })}`],
   ];
   $('#check').innerHTML = items.map(([ok, t]) => `<li class="${ok ? '' : 'warn'}">${esc(t)}</li>`).join('');
@@ -464,10 +494,10 @@ function tourJSON() {
   return {
     version: 2, title: S.title || '', published: new Date().toISOString(), updated: new Date().toISOString(), planA: S.planA,
     site: Object.fromEntries(Object.entries(S.site).filter(([, v]) => v)),
-    groups: groups(S.photos).map(([name]) => ({ name, secteur: gi(name).secteur || 'Autres lieux', desc: gi(name).desc, url: gi(name).url })),
+    groups: groups(pub()).map(([name]) => ({ name, secteur: gi(name).secteur || 'Autres lieux', desc: gi(name).desc, url: gi(name).url })),
     plan: S.planBlob ? `plan.${extOf(S.planBlob)}` : null,
-    photos: S.photos.map(p => ({ id: p.id, name: p.name, sector: p.sector, file: `photos/${p.id}.jpg`, x: p.x, y: p.y })),
-    links: S.links.filter(l => P(l.a) && P(l.b)).map(({ a, b, ya, yb }) => ({ a, b, ya, yb })),
+    photos: pub().map(p => ({ id: p.id, name: p.name, sector: p.sector, file: `photos/${p.id}.jpg`, x: p.x, y: p.y })),
+    links: S.links.filter(l => P(l.a) && P(l.b) && !P(l.a).demo && !P(l.b).demo).map(({ a, b, ya, yb }) => ({ a, b, ya, yb })),
   };
 }
 const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
@@ -475,7 +505,8 @@ const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.on
 $('#publish').addEventListener('click', async e => {
   const btn = e.currentTarget, repo = $('#repo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, ''), tok = $('#token').value.trim();
   $('#log').innerHTML = '';
-  if (!S.photos.length) { log('Aucune photo à publier.', 1); return; }
+  const PUB = pub();
+  if (!PUB.length) { log(S.photos.length ? 'Il n’y a que des photos d’exemple : elles ne sont jamais publiées.' : 'Aucune photo à publier.', 1); return; }
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { log('Le dépôt doit avoir la forme propriétaire/nom.', 1); return; }
   if (!tok) { log('Collez d’abord votre jeton GitHub (voir « Obtenir un jeton »).', 1); return; }
   store.set('v360-repo', repo); if ($('#remember').checked) store.set('v360-token', tok);
@@ -495,10 +526,10 @@ $('#publish').addEventListener('click', async e => {
     const have = new Set(tree.truncated ? [] : tree.tree.map(t => t.path));
     const T = tourJSON(), entries = [], keep = new Set(['visite/tour.json']);
     let n = 0;
-    for (const p of S.photos) {
+    for (const p of PUB) {
       const path = `visite/photos/${p.id}.jpg`; keep.add(path); n++;
-      if (have.has(path)) { log(`Photo ${n}/${S.photos.length} déjà en ligne : ${p.name}`); continue; }
-      log(`Envoi de la photo ${n}/${S.photos.length} : ${p.name}…`);
+      if (have.has(path)) { log(`Photo ${n}/${PUB.length} déjà en ligne : ${p.name}`); continue; }
+      log(`Envoi de la photo ${n}/${PUB.length} : ${p.name}…`);
       entries.push({ path, mode: '100644', type: 'blob', sha: await blobUp(await b64(await webPhoto(p))) });
     }
     if (S.planBlob) { const path = `visite/${T.plan}`; keep.add(path); log('Envoi du plan…'); entries.push({ path, mode: '100644', type: 'blob', sha: await blobUp(await b64(S.planBlob)) }); }
@@ -506,7 +537,7 @@ $('#publish').addEventListener('click', async e => {
     for (const t of tree.tree || []) if (t.type === 'blob' && t.path.startsWith('visite/') && !keep.has(t.path) && !t.path.endsWith('.gitkeep')) entries.push({ path: t.path, mode: '100644', type: 'blob', sha: null });
     log('Enregistrement de la publication…');
     const nt = await api('/git/trees', { method: 'POST', body: JSON.stringify({ base_tree: commit.tree.sha, tree: entries }) });
-    const nc = await api('/git/commits', { method: 'POST', body: JSON.stringify({ message: `Publication de la visite 360 (${S.photos.length} photos)`, tree: nt.sha, parents: [ref.object.sha] }) });
+    const nc = await api('/git/commits', { method: 'POST', body: JSON.stringify({ message: `Publication de la visite 360 (${PUB.length} photos)`, tree: nt.sha, parents: [ref.object.sha] }) });
     await api(`/git/refs/heads/${branch}`, { method: 'PATCH', body: JSON.stringify({ sha: nc.sha }) });
     const site = /\.github\.io$/.test(location.hostname) ? new URL('./', location.href).href : `https://${repo.split('/')[0]}.github.io/${repo.split('/')[1]}/`;
     $('#log').innerHTML += `<div class="okmsg"><b>Publié !</b> La visite sera en ligne dans une à deux minutes :<br><a href="${esc(site)}" target="_blank" rel="noopener">${esc(site)}</a></div>`;
@@ -517,13 +548,13 @@ $('#publish').addEventListener('click', async e => {
 });
 
 $('#zip-btn').addEventListener('click', async e => {
-  const btn = e.currentTarget; if (!S.photos.length) return;
+  const btn = e.currentTarget, PUB = pub(); if (!PUB.length) return;
   btn.disabled = true; const label = btn.textContent;
   try {
     if (!window.JSZip) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
     const z = new JSZip(), f = z.folder('visite'), T = tourJSON();
     let n = 0;
-    for (const p of S.photos) { btn.textContent = `Préparation ${++n}/${S.photos.length}…`; f.file(`photos/${p.id}.jpg`, await webPhoto(p)); }
+    for (const p of PUB) { btn.textContent = `Préparation ${++n}/${PUB.length}…`; f.file(`photos/${p.id}.jpg`, await webPhoto(p)); }
     if (S.planBlob) f.file(T.plan, S.planBlob);
     f.file('tour.json', JSON.stringify(T, null, 1));
     btn.textContent = 'Compression…';
@@ -543,6 +574,7 @@ const TOURS = {
   ],
   photos: [
     { el: '#drop', demo: 'importer', t: '1. Importer', x: '<p>Choisissez vos photos 360 (le format large 2:1 que produit la caméra). Vous pouvez aussi les glisser dans ce cadre.</p><p>Le groupe est deviné d’après le nom du fichier.</p>' },
+    { el: '#demo-load', t: 'Pour pratiquer', x: '<p>Ce bouton ajoute 4 photos 360 d’exemple : un atelier photographié à 4 endroits, en L.</p><p>Elles servent à essayer chaque étape : classer, placer sur le plan, orienter. Elles ne sont <b>jamais publiées</b>, et un bouton les retire.</p>' },
     { el: '#loadpub', t: 'Reprendre une visite', x: '<p>Si une visite est déjà en ligne, ce bouton la ramène ici pour la modifier — pratique sur un autre ordinateur.</p>' },
     { el: '#sections', demo: 'classer', t: '2. Classer', x: '<p>Les photos sont rangées par groupe (un secteur : Électricité, Charpenterie…). Tout se modifie :</p><ul><li><b>Renommer</b> : cliquez le nom de la photo.</li><li><b>Changer de groupe</b> : modifiez le champ du dessous, ou glissez la carte dans un autre groupe.</li><li><b>Réordonner</b> : glissez la carte, ou ◀ ▶.</li><li><b>Renommer un groupe</b> : cliquez son titre.</li></ul>' },
     { el: '.ginfo', t: 'Le secteur de formation', x: '<p>Chaque groupe appartient à un secteur (Bâtiment et travaux publics, Santé…). Il est souvent deviné d’après le nom ; vérifiez-le.</p><p>Les visiteurs choisissent d’abord un secteur, puis un programme. Vous pouvez aussi écrire un court texte et le lien vers la page du programme.</p>' },
@@ -562,7 +594,7 @@ const TOURS = {
   orient: [
     { t: 'Pourquoi orienter ?', x: '<p>La caméra n’était pas toujours tournée du même côté. Pour que les flèches pointent au bon endroit, il suffit d’<b>un clic par photo</b>.</p>' },
     { el: '#prompt', t: 'La consigne', x: '<p>Elle indique quelle photo voisine chercher. Les pastilles permettent d’en choisir une autre.</p>' },
-    { el: '#slot-orient', demo: 'orienter', t: 'Régler la boussole', x: '<p>Tournez dans la photo jusqu’à voir l’endroit où était le trépied de la photo voisine (une porte, un passage, un poste de travail), puis cliquez dessus.</p><p>Les flèches de toutes les voisines apparaissent aussitôt.</p>' },
+    { el: '#slot-orient', demo: 'orienter', t: 'Régler la boussole', x: '<p>Tournez dans la photo jusqu’à voir l’endroit où était le trépied de la photo voisine (une porte, un passage, un poste de travail), puis cliquez dessus.</p><p>Les flèches de toutes les voisines apparaissent aussitôt.</p><p>Avec les photos d’exemple, essayez : avant le clic, la boussole est fausse. Cliquez le trépied jaune de la photo voisine pour la replacer.</p>' },
     { el: '#omini', t: 'Vérifier', x: '<p>Le cône orange doit suivre la direction où vous regardez. Si une flèche est mal placée, recliquez, ou déplacez le point sur le plan.</p>' },
     { el: '#onext', t: 'Photo suivante', x: '<p>Passez à la prochaine photo à orienter. La barre de progression montre ce qui reste.</p>' },
   ],
@@ -655,7 +687,7 @@ addEventListener('hashchange', () => go(location.hash.slice(1)));
     const info = meta?.info || {};
     S.photos = (recs || []).sort(byName).map((r, i) => ({ ...r, thumbURL: URL.createObjectURL(r.thumb),
       x: info[r.id]?.x ?? null, y: info[r.id]?.y ?? null, sector: info[r.id]?.sector || sectorOf(r.name),
-      name: info[r.id]?.name || r.name, order: info[r.id]?.order ?? i }));
+      name: info[r.id]?.name || r.name, order: info[r.id]?.order ?? i, demo: !!(r.demo || info[r.id]?.demo) }));
     sortPhotos(); renumber();
     S.links = (meta?.links || []).filter(l => P(l.a) && P(l.b)); S.planA = meta?.planA || 4 / 3; S.title = meta?.title || '';
     S.ginfo = meta?.ginfo || {}; S.site = meta?.site || {};
