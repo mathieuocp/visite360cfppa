@@ -173,7 +173,8 @@ gl_FragColor=texture2D(t,vec2(lon/6.2831853+.5,.5-lat/3.1415927));}`));
       hs.innerHTML = list.map((s, i) => `<button class="spot${s.ghost ? ' ghost' : ''}" data-i="${i}" title="${esc(s.label)}"><span class="c"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></span><span class="l">${esc(s.label)}</span></button>`).join('');
       draw();
     }
-    return { el, st, show, setSpots, draw, prefetch: p => p && source(p).catch(() => {}), turn: d => { st.yaw = wrapA(st.yaw + d); draw(); }, zoom, forget: id => cache.delete(id),
+    return { el, st, show, setSpots, draw, snapshot: () => { frame(performance.now()); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; try { c.getContext('2d').drawImage(cv, 0, 0); } catch (_) {} return c; },
+      prefetch: p => p && source(p).catch(() => {}), turn: d => { st.yaw = wrapA(st.yaw + d); draw(); }, zoom, forget: id => cache.delete(id),
       mount: slot => { if (el.parentNode !== slot) slot.prepend(el); draw(); } };
   }
 

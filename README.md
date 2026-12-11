@@ -4,7 +4,7 @@ Visite virtuelle 360° des ateliers, et l'outil pour l'assembler.
 
 | Page | Pour qui | Rôle |
 |---|---|---|
-| `index.html` | le public | la visite : on regarde autour, on avance avec les flèches |
+| `index.html` | le public | la visite : accueil par secteur, navigation libre (flèches, Précédent / Suivant, menu des secteurs) et **présentation automatique** (panoramique, zoom, fondus, titres, narration ; lien direct : `#presentation`) |
 | `editeur.html` | l'équipe | assembler la visite, avec un guide pas à pas |
 
 ## Assembler une visite (editeur.html)

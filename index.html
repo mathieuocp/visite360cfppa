@@ -142,6 +142,27 @@ dl.info{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:8px 0 0}
 dl.info dt{font-weight:700}dl.info dd{margin:0}
 .none{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--ink);text-align:center;z-index:25}
 .none h2{font:800 36px "Encode Sans Condensed",sans-serif;color:var(--brand)}
+.xfade{position:fixed;inset:0;z-index:2;pointer-events:none}
+.xfade canvas{position:absolute;inset:0;width:100%;height:100%;transition:opacity 1.3s ease,transform 1.5s ease;transform-origin:50% 55%}
+@media(prefers-reduced-motion:reduce){.xfade canvas{transition:opacity .6s}}
+body.demo .place,body.demo .seq,body.demo .minimap,body.demo .stage .hs,body.demo #b-plan,body.demo #b-help,body.demo #b-menu{display:none}
+.tcard{position:fixed;left:max(4vw,16px);bottom:120px;z-index:12;max-width:min(640px,calc(100vw - 32px));color:#fff;opacity:0;transform:translateY(12px);transition:opacity .8s,transform .8s;pointer-events:none;text-shadow:0 2px 18px rgb(0 0 0/.55)}
+.tcard.on{opacity:1;transform:none}
+.tcard .s{display:inline-block;font:700 15px "Encode Sans",sans-serif;background:var(--acc);padding:5px 12px;border-radius:4px;text-shadow:none}
+.tcard h2{font:800 clamp(34px,5vw,58px)/1.02 "Encode Sans Condensed",sans-serif;margin:12px 0 8px}
+.tcard p{font-size:clamp(17px,1.6vw,20px);margin:0;max-width:52ch}
+.dbar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));z-index:14;display:none;align-items:center;gap:8px;background:rgb(14 28 48/.82);padding:8px;border-radius:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);max-width:calc(100vw - 16px);transition:opacity .4s}
+body.demo .dbar{display:flex}
+body.demo.idle .dbar,body.demo.idle .bar{opacity:0}
+body.demo.idle{cursor:none}
+.bar{transition:opacity .4s}
+.dbar .sb{min-height:48px;padding:0 16px;border-radius:8px;border:0;background:rgb(255 255 255/.1);color:#fff;font:600 15px "Encode Sans",sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.dbar .sb:hover{background:rgb(255 255 255/.22)}
+.dbar .sb[aria-pressed=true]{background:#fff;color:var(--brand)}
+.dbar .pg{width:min(220px,24vw);height:6px;border-radius:3px;background:rgb(255 255 255/.22);overflow:hidden}
+.dbar .pg i{display:block;height:100%;width:0;background:var(--acc)}
+.dbar .ct{color:#cfd9e6;font-size:14px;white-space:nowrap}
+@media(max-width:700px){.dbar .lb,.dbar .ct{display:none}}
 .load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;font-weight:600;z-index:5}
 </style>
 </head>
@@ -169,6 +190,7 @@ dl.info dt{font-weight:700}dl.info dd{margin:0}
     <p id="h-intro"></p>
     <div class="cta">
       <button class="big red" id="start">Commencer la visite <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <button class="big ghost" id="demo-go"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l13-7.5z"/></svg>Présentation automatique</button>
       <button class="big ghost" id="tosecs">Choisir un secteur</button>
     </div>
     <div class="meta" id="h-meta"></div>
@@ -193,9 +215,19 @@ dl.info dt{font-weight:700}dl.info dd{margin:0}
   <button class="sb" id="prev" aria-label="Lieu précédent"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span class="lb">Précédent</span></button>
   <div class="dots" id="dots"></div>
   <button class="sb nx" id="next" aria-label="Lieu suivant"><span class="lb" id="next-lb">Suivant</span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+  <button class="sb" id="demo-btn" aria-label="Présentation automatique" title="Présentation automatique"><svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg><span class="lb">Présentation</span></button>
   <button class="sb rot" id="rot" aria-pressed="false" aria-label="Rotation automatique" title="Rotation automatique"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg></button>
 </div>
 
+<div class="xfade" id="xfade"></div>
+<div class="tcard" id="tcard"><span class="s" id="tc-s"></span><h2 id="tc-h"></h2><p id="tc-p"></p></div>
+<div class="dbar" id="dbar" role="toolbar" aria-label="Présentation automatique">
+  <button class="sb" id="d-pause" aria-label="Pause"><svg class="ico" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><span class="lb">Pause</span></button>
+  <button class="sb" id="d-next" aria-label="Photo suivante"><svg class="ico" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5v14l10-7zM16 5h3v14h-3z"/></svg></button>
+  <div class="pg" aria-hidden="true"><i id="d-prog"></i></div><span class="ct" id="d-ct"></span>
+  <button class="sb" id="d-narr" aria-pressed="true" aria-label="Narration"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span class="lb">Narration</span></button>
+  <button class="sb" id="d-quit" aria-label="Quitter la présentation"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg><span class="lb">Explorer moi-même</span></button>
+</div>
 <div class="scrim" id="scrim"></div>
 <nav class="drawer" id="drawer" aria-label="Secteurs et lieux">
   <div class="dh"><h2>Secteurs</h2><button class="tb x" id="d-close" aria-label="Fermer">✕</button></div>
@@ -210,7 +242,7 @@ dl.info dt{font-weight:700}dl.info dd{margin:0}
       <div><svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="17" fill="var(--acc)" stroke="#fff" stroke-width="3"/><path d="M20 32l8-8 8 8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Avancer</b><span>Cliquez une flèche rouge, ou le bouton Suivant en bas.</span></div>
       <div><svg viewBox="0 0 56 56" fill="none" stroke="var(--brand2)" stroke-width="3.4" stroke-linecap="round"><path d="M14 18h28M14 28h28M14 38h28"/></svg><b>Choisir un secteur</b><span>Le bouton Secteurs, en haut à gauche, mène partout.</span></div>
     </div>
-    <p class="keys">Au clavier : <kbd>←</kbd> <kbd>→</kbd> lieu précédent ou suivant · <kbd>+</kbd> <kbd>−</kbd> zoom · <kbd>Échap</kbd> fermer.</p>
+    <p class="keys">Au clavier : <kbd>←</kbd> <kbd>→</kbd> lieu précédent ou suivant · <kbd>+</kbd> <kbd>−</kbd> zoom · <kbd>Échap</kbd> fermer. Le bouton <b>Présentation</b> fait défiler toute la visite toute seule, comme un film.</p>
     <p style="margin-top:16px"><button class="big red" data-close style="min-height:48px;font-size:16px">C'est parti</button></p>
   </div>
 </div>
@@ -261,6 +293,7 @@ function renderHome() {
   $('#ttl').textContent = T.title || 'Découvrez nos ateliers';
 }
 function showHome() {
+  if (demo) stopDemo();
   document.body.classList.add('home'); closeAll();
   try { history.replaceState(null, '', location.pathname); } catch (_) {}
   const p = SEQ[0]; if (p) { V.setSpots([]); V.show(p); }
@@ -270,7 +303,7 @@ function enterTour(id) {
   document.body.classList.remove('home');
   V.st.auto = $('#rot').getAttribute('aria-pressed') === 'true' ? ROT : 0;
   goTo(id, null);
-  if (!store.get('v360-aide-vue')) { store.set('v360-aide-vue', '1'); openModal('#m-help'); }
+  if (!demo && !store.get('v360-aide-vue')) { store.set('v360-aide-vue', '1'); openModal('#m-help'); }
 }
 $('#start').addEventListener('click', () => enterTour(SEQ[0].id));
 $('#tosecs').addEventListener('click', () => $('#secs').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }));
@@ -281,7 +314,7 @@ $('#b-logo').addEventListener('click', e => { e.preventDefault(); showHome(); })
 function goTo(id, yaw) {
   const p = G.P(id) || SEQ[0]; if (!p) return; cur = p.id;
   try { history.replaceState(null, '', '#' + p.id); } catch (_) {}
-  V.show(p, yaw);
+  const shown = V.show(p, yaw);
   const o = G.offset(p) ?? 0, ns = G.placed(p) ? G.nbrs(p).filter(n => G.placed(n.q)) : [];
   V.setSpots(ns.map(n => ({ lon: G.bearing(p, n.q) - o, lat: -.28, label: n.q.name, id: n.q.id })));
   V.st.onSpot = s => { const q = G.P(s.id); goTo(q.id, wrapA(G.bearing(p, q) - (G.offset(q) ?? 0))); };
@@ -303,6 +336,7 @@ function goTo(id, yaw) {
   $('#dots').innerHTML = g.ps.map(q => `<button class="${q === p ? 'on' : ''}" data-id="${esc(q.id)}" aria-label="${esc(q.name)}" title="${esc(q.name)}"></button>`).join('');
   renderDrawer();
   [SEQ[k + 1], SEQ[k - 1], ...ns.map(n => n.q)].forEach(q => q && V.prefetch(q));
+  return shown;
 }
 const step = d => { const k = SEQ.findIndex(q => q.id === cur), q = SEQ[k + d]; if (q) goTo(q.id, null); };
 $('#prev').addEventListener('click', () => step(-1));
@@ -312,7 +346,7 @@ $('#rot').addEventListener('click', e => {
   const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
   e.currentTarget.setAttribute('aria-pressed', String(on)); V.st.auto = on ? ROT : 0; V.draw();
 });
-V.st.onMove = () => { if (!document.body.classList.contains('home')) { V.st.auto = 0; $('#rot').setAttribute('aria-pressed', 'false'); } };
+V.st.onMove = () => { if (demo) { setPause(true); return; } if (!document.body.classList.contains('home')) { V.st.auto = 0; $('#rot').setAttribute('aria-pressed', 'false'); } };
 $('#mini').addEventListener('click', e => { const d = e.target.closest('.dot'); if (d) goTo(d.dataset.id, null); });
 $('#b-plan').addEventListener('click', e => { const off = $('#mini').classList.toggle('off'); e.currentTarget.setAttribute('aria-pressed', String(!off)); });
 $('#b-fs').addEventListener('click', () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); } catch (_) {} });
@@ -348,6 +382,12 @@ $('#b-info').addEventListener('click', () => {
 });
 addEventListener('keydown', e => {
   if (e.target.matches('input,textarea,select')) return;
+  if (demo) {
+    if (e.key === 'Escape') quitDemo();
+    else if (e.key === ' ') { e.preventDefault(); setPause(!demo.paused); }
+    else if (e.key === 'ArrowRight') demoNext();
+    return;
+  }
   if (e.key === 'Escape') { closeAll(); return; }
   if (document.body.classList.contains('home') || document.querySelector('.modal.on,.drawer.on')) return;
   if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); step(1); }
@@ -355,7 +395,94 @@ addEventListener('keydown', e => {
   else if (e.key === '+' || e.key === '=') V.zoom(1 / 1.2);
   else if (e.key === '-') V.zoom(1.2);
 });
-addEventListener('hashchange', () => { const id = location.hash.slice(1); if (T && id && id !== cur && G.P(id)) enterTour(id); });
+addEventListener('hashchange', () => { const id = location.hash.slice(1); if (T && !demo && id && id !== cur && G.P(id)) enterTour(id); });
+
+/* ---------- présentation automatique (mode film) ---------- */
+const DUR = 14000;          // durée d'une photo (ms)
+let demo = null, idleT = 0;
+const ease = u => u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+const voice = () => { const v = speechSynthesis.getVoices().filter(x => /^fr/i.test(x.lang)); return v.find(x => /fr[-_]CA/i.test(x.lang) && /natural|online|neural|google/i.test(x.name)) || v.find(x => /fr[-_]CA/i.test(x.lang)) || v[0] || null; };
+function say(t) {
+  if (!demo || !window.speechSynthesis || $('#d-narr').getAttribute('aria-pressed') !== 'true' || !t) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); const v = voice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'fr-CA'; u.rate = 1; speechSynthesis.speak(u); } catch (_) {}
+}
+function titleCard(g) {
+  $('#tc-s').textContent = g.secteur; $('#tc-h').textContent = g.name; $('#tc-p').textContent = g.desc || '';
+  const c = $('#tcard'); c.classList.add('on'); clearTimeout(c._t); c._t = setTimeout(() => c.classList.remove('on'), 5200);
+}
+function plan(p, k) {
+  // le mouvement finit tourné vers la photo suivante : on « marche » ensuite vers elle
+  const nx = SEQ[k + 1], o = G.offset(p);
+  let y1 = (k % 2 ? 1 : -1) * .6;
+  const linked = nx && o != null && G.placed(nx) && G.nbrs(p).some(n => n.q === nx);
+  if (linked) y1 = G.bearing(p, nx) - o;
+  const dir = k % 2 ? -1 : 1;
+  return { y0: y1 - dir * 1.9, y1, f0: 88, f1: 74, walk: linked };
+}
+async function demoShow(k, from) {
+  const p = SEQ[k], g = groupOf(p), prev = from != null ? groupOf(SEQ[from]) : null;
+  demo.k = k; demo.loading = true; demo.t = 0; demo.kf = plan(p, k);
+  const xf = $('#xfade');
+  if (from != null && !reduce) { const c = V.snapshot(); xf.replaceChildren(c); }
+  const lastWalk = demo.walk; demo.walk = demo.kf.walk;
+  await goTo(p.id, demo.kf.y0);
+  if (!demo) return;
+  V.st.fov = demo.kf.f0 * Math.PI / 180; V.st.pitch = 0; V.draw();
+  const c = xf.firstChild;
+  if (c) requestAnimationFrame(() => { c.style.opacity = '0'; if (lastWalk) c.style.transform = 'scale(1.35)'; setTimeout(() => c.remove(), 1600); });
+  if (g !== prev) {
+    titleCard(g);
+    const sec = !prev || prev.secteur !== g.secteur ? `${g.secteur}. ` : '';
+    say(from == null ? `Bienvenue au Pavillon-de-l'Avenir. ${sec}${g.name}. ${g.desc}` : `${sec}${g.name}. ${g.desc}`);
+  }
+  $('#d-ct').textContent = `${k + 1} / ${SEQ.length}`;
+  demo.loading = false; demo.last = performance.now();
+}
+function tick(t) {
+  if (!demo) return;
+  requestAnimationFrame(tick);
+  if (demo.paused || demo.loading) { demo.last = t; return; }
+  demo.t += Math.min(100, t - demo.last); demo.last = t;
+  const u = Math.min(1, demo.t / DUR), e = ease(u), kf = demo.kf, D = Math.PI / 180;
+  V.st.yaw = wrapA(kf.y0 + wrapA(kf.y1 - kf.y0) * e);
+  V.st.fov = (kf.f0 + (kf.f1 - kf.f0) * e - 16 * Math.sin(Math.PI * u)) * D;   // zoom avant puis recul doux
+  V.st.pitch = (-3 + 5 * Math.sin(Math.PI * u * 1.5)) * D;
+  V.draw();
+  $('#d-prog').style.width = ((demo.k + u) / SEQ.length * 100) + '%';
+  if (u >= 1) demoNext();
+}
+function demoNext() { if (!demo || demo.loading) return; const from = demo.k; demoShow((demo.k + 1) % SEQ.length, from); }
+function setPause(on) {
+  if (!demo) return; demo.paused = on;
+  $('#d-pause').querySelector('.lb').textContent = on ? 'Reprendre' : 'Pause';
+  $('#d-pause').setAttribute('aria-label', on ? 'Reprendre' : 'Pause');
+  $('#d-pause').querySelector('svg').innerHTML = on ? '<path d="M7 4.5v15l13-7.5z"/>' : '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>';
+  if (on) try { speechSynthesis.pause(); } catch (_) {} else try { speechSynthesis.resume(); } catch (_) {}
+}
+function startDemo(fromId) {
+  closeAll(); document.body.classList.remove('home'); document.body.classList.add('demo');
+  V.st.auto = 0; $('#rot').setAttribute('aria-pressed', 'false');
+  const k = Math.max(0, SEQ.findIndex(q => q.id === fromId));
+  demo = { k, paused: false, t: 0, last: performance.now() };
+  setPause(false); demoShow(k, null); requestAnimationFrame(tick); poke();
+}
+function stopDemo() {
+  demo = null; document.body.classList.remove('demo', 'idle');
+  try { speechSynthesis.cancel(); } catch (_) {}
+  $('#tcard').classList.remove('on'); $('#xfade').replaceChildren();
+  V.st.fov = 80 * Math.PI / 180; V.st.pitch = 0; V.draw();
+}
+function quitDemo() { const id = cur; stopDemo(); enterTour(id); }
+function poke() { document.body.classList.remove('idle'); clearTimeout(idleT); if (demo) idleT = setTimeout(() => demo && !demo.paused && document.body.classList.add('idle'), 3000); }
+addEventListener('pointermove', poke); addEventListener('pointerdown', poke);
+$('#demo-go').addEventListener('click', () => startDemo(SEQ[0].id));
+$('#demo-btn').addEventListener('click', () => startDemo(cur));
+$('#d-pause').addEventListener('click', () => setPause(!demo.paused));
+$('#d-next').addEventListener('click', demoNext);
+$('#d-quit').addEventListener('click', quitDemo);
+$('#d-narr').addEventListener('click', e => { const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; e.currentTarget.setAttribute('aria-pressed', String(on)); store.set('v360-narration', on ? '1' : '0'); if (!on) try { speechSynthesis.cancel(); } catch (_) {} });
+if (store.get('v360-narration') === '0') $('#d-narr').setAttribute('aria-pressed', 'false');
+if (!window.speechSynthesis) $('#d-narr').hidden = true;
 
 /* ---------- chargement ---------- */
 (async () => {
@@ -375,7 +502,8 @@ addEventListener('hashchange', () => { const id = location.hash.slice(1); if (T 
   if (innerWidth < 700) { $('#mini').classList.add('off'); $('#b-plan').setAttribute('aria-pressed', 'false'); }
   document.title = (T.title || 'Visite virtuelle 360°') + " — CFP Pavillon-de-l'Avenir";
   const id = location.hash.slice(1);
-  if (id && G.P(id)) enterTour(id); else showHome();
+  if (id === 'presentation') { showHome(); startDemo(SEQ[0].id); }
+  else if (id && G.P(id)) enterTour(id); else showHome();
 })();
 }
 </script>
