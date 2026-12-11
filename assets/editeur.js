@@ -163,6 +163,7 @@ $('#loadpub').addEventListener('click', async e => {
 /* ---------- étape Photos ---------- */
 let gList = [];
 function renderPhotos() {
+  coachSoon();
   V.mount($('#slot-photos')); V.st.onPick = null; V.st.onSpot = null; V.setSpots([]);
   V.show(P(S.sel) || null);
   if (!S.photos.length) V.el.querySelector('.vmsg').textContent = 'Importez des photos 360 pour commencer.';
@@ -308,6 +309,7 @@ $('#wipe').addEventListener('click', async e => {
 /* ---------- étape Plan ---------- */
 const planBox = $('#plan');
 function renderPlan() {
+  coachSoon();
   V.mount($('#slot-plan')); V.st.onPick = null; V.st.onSpot = null; V.setSpots([]);
   const sp = P(S.sel); V.show(sp || null);
   const o = sp ? offset(sp) : null;
@@ -379,6 +381,7 @@ planBox.addEventListener('pointerup', () => {
 const oList = () => S.photos.filter(p => placed(p) && nbrs(p).some(n => placed(n.q)));
 const isDone = p => offset(p) != null;
 function renderOrient() {
+  coachSoon();
   V.mount($('#slot-orient')); const list = oList();
   if (!list.find(p => p.id === S.oSel)) S.oSel = (list.find(p => !isDone(p)) || list[0])?.id || null;
   const p = P(S.oSel), done = list.filter(isDone).length;
@@ -423,6 +426,7 @@ $('#oclear').addEventListener('click', () => { const p = P(S.oSel); if (!p) retu
 
 /* ---------- étape Aperçu ---------- */
 function renderApercu() {
+  coachSoon();
   V.mount($('#slot-apercu'));
   const ps = S.photos.filter(placed), pool = ps.length ? ps : S.photos;
   if (!pool.includes(P(S.vCur))) S.vCur = pool[0]?.id || null;
@@ -437,7 +441,7 @@ function goTo(id, yaw) {
   if (!p) { V.setSpots([]); mm.style.display = 'none'; return; }
   const o = offset(p) ?? 0, ns = placed(p) ? nbrsSorted(p).filter(n => placed(n.q)) : [];
   V.setSpots(ns.map(n => ({ lon: bearing(p, n.q) - o, lat: -.28, label: n.q.name, id: n.q.id })));
-  V.st.onSpot = s => { const q = P(s.id); goTo(q.id, wrapA(bearing(p, q) - (offset(q) ?? 0))); };
+  V.st.onSpot = s => { const q = P(s.id); C.tried = true; goTo(q.id, wrapA(bearing(p, q) - (offset(q) ?? 0))); coachSoon(); };
   mm.style.display = placed(p) ? '' : 'none';
   planHTML(mm, S, S.planURL, { sel: p.id, nb: ns.map(n => n.q.id), cone: V.st.yaw + o });
   V.st.onView = y => setCone(mm, y + o);
@@ -452,6 +456,7 @@ const ghRepoDefault = () => {
   return 'mathieuocp/visite360cfppa';
 };
 function renderPublier() {
+  coachSoon();
   V.st.onView = null;
   $('#title').value = S.title;
   for (const k of ['intro', 'photosDate', 'adresse', 'tel', 'web']) { const el = $('#site-' + k); if (el) el.value = S.site[k] ?? (k === 'photosDate' ? '' : CFP.infos[k]); }
@@ -541,6 +546,7 @@ $('#publish').addEventListener('click', async e => {
     await api(`/git/refs/heads/${branch}`, { method: 'PATCH', body: JSON.stringify({ sha: nc.sha }) });
     const site = /\.github\.io$/.test(location.hostname) ? new URL('./', location.href).href : `https://${repo.split('/')[0]}.github.io/${repo.split('/')[1]}/`;
     $('#log').innerHTML += `<div class="okmsg"><b>Publié !</b> La visite sera en ligne dans une à deux minutes :<br><a href="${esc(site)}" target="_blank" rel="noopener">${esc(site)}</a></div>`;
+    C.published = true; coachSoon();
   } catch (err) {
     const s = err.status;
     log(s === 401 ? 'Jeton refusé : il est invalide ou expiré.' : s === 403 || s === 404 ? 'Accès refusé : vérifiez le nom du dépôt, que l’invitation de collaboratrice ou collaborateur a été acceptée, et que le jeton peut écrire dans ce dépôt (voir « Obtenir un jeton »).' : s === 409 ? 'Le dépôt est vide : il lui faut au moins un premier fichier.' : `Échec de la publication${err.message ? ' : ' + err.message : ''}.`, 1);
@@ -565,100 +571,169 @@ $('#zip-btn').addEventListener('click', async e => {
   finally { btn.disabled = false; btn.textContent = label; }
 });
 
-/* ---------- visite guidée ---------- */
-const TOURS = {
-  intro: [
-    { t: 'Bienvenue !', x: '<p>Une visite 360, c’est simple : des photos prises à plusieurs endroits, reliées entre elles comme des points sur un plan.</p><p>Le visiteur clique sur une flèche et « marche » vers la photo suivante.</p>' },
-    { el: '#steps', t: 'Cinq étapes', x: '<p>Le travail se fait de gauche à droite : <b>Photos</b>, <b>Plan</b>, <b>Orienter</b>, <b>Aperçu</b>, <b>Publier</b>.</p><p>Les pastilles montrent votre progression. Tout est enregistré automatiquement sur cet ordinateur.</p>' },
-    { el: '#help', t: 'Besoin d’aide ?', x: '<p>Ce bouton relance le guide de l’étape où vous êtes, quand vous voulez.</p>' },
-  ],
-  photos: [
-    { el: '#drop', demo: 'importer', t: '1. Importer', x: '<p>Choisissez vos photos 360 (le format large 2:1 que produit la caméra). Vous pouvez aussi les glisser dans ce cadre.</p><p>Le groupe est deviné d’après le nom du fichier.</p>' },
-    { el: '#demo-load', t: 'Pour pratiquer', x: '<p>Ce bouton ajoute 4 photos 360 d’exemple : un atelier photographié à 4 endroits, en L.</p><p>Elles servent à essayer chaque étape : classer, placer sur le plan, orienter. Elles ne sont <b>jamais publiées</b>, et un bouton les retire.</p>' },
-    { el: '#loadpub', t: 'Reprendre une visite', x: '<p>Si une visite est déjà en ligne, ce bouton la ramène ici pour la modifier — pratique sur un autre ordinateur.</p>' },
-    { el: '#sections', demo: 'classer', t: '2. Classer', x: '<p>Les photos sont rangées par groupe (un secteur : Électricité, Charpenterie…). Tout se modifie :</p><ul><li><b>Renommer</b> : cliquez le nom de la photo.</li><li><b>Changer de groupe</b> : modifiez le champ du dessous, ou glissez la carte dans un autre groupe.</li><li><b>Réordonner</b> : glissez la carte, ou ◀ ▶.</li><li><b>Renommer un groupe</b> : cliquez son titre.</li></ul>' },
-    { el: '.ginfo', t: 'Le secteur de formation', x: '<p>Chaque groupe appartient à un secteur (Bâtiment et travaux publics, Santé…). Il est souvent deviné d’après le nom ; vérifiez-le.</p><p>Les visiteurs choisissent d’abord un secteur, puis un programme. Vous pouvez aussi écrire un court texte et le lien vers la page du programme.</p>' },
-    { el: '#ptools', t: 'L’ordre de la visite', x: '<p>L’ordre compte : c’est la séquence des boutons Précédent et Suivant, et la première photo est le point de départ.</p><ul><li><b>Groupes par secteur</b> : range les groupes dans l’ordre des secteurs du centre.</li><li><b>Groupes A → Z</b> : ordre alphabétique.</li><li><b>Photos A → Z</b> : chaque groupe dans l’ordre des noms de fichiers.</li></ul><p>Ou placez-les à la main, dans l’ordre que vous préférez, avec ↑ ↓ et ◀ ▶.</p>' },
-    { el: '#slot-photos', t: '3. Reconnaître', x: '<p>Cliquez une photo pour la voir ici. Glissez dedans pour regarder autour.</p><p>C’est ainsi qu’on reconnaît l’endroit et qu’on devine quelle photo vient <b>à côté</b>, <b>en avant</b> ou <b>en arrière</b>.</p>' },
-    { el: '#steps [data-v=plan]', t: 'Ensuite : le plan', x: '<p>Quand vos photos sont prêtes, passez à l’étape <b>Plan</b>.</p>' },
-  ],
-  plan: [
-    { t: 'Le principe du plan', x: '<p>Chaque photo a été prise à un endroit précis. Sur le plan, vous mettez un point à cet endroit.</p><p>Pas besoin d’être précis au centimètre : il faut surtout que les directions soient à peu près justes.</p>' },
-    { el: '#planfile-btn', t: 'Le fond du plan (facultatif)', x: '<p>Importez une image du plan de l’école (une capture d’écran suffit). Sans image, un quadrillé fait l’affaire.</p>' },
-    { el: '#plan-panel', t: '1. Choisir une photo', x: '<p>Choisissez une photo dans la liste et regardez-la au-dessus pour reconnaître l’endroit.</p>' },
-    { el: '#plan', demo: 'plan', t: '2. Placer et relier', x: '<p>Cliquez là où la photo a été prise. La photo suivante est choisie automatiquement.</p><p>Glissez un point pour le déplacer.</p>' },
-    { el: '#m-link', t: '3. Relier les voisines', x: '<p>Reliez les photos où l’on peut marcher de l’une à l’autre (à côté, en avant, en arrière). Cliquez <b>Relier</b>, puis deux points.</p><p>Chaque lien deviendra une flèche dans la visite.</p>' },
-    { demo: 'formes', t: 'En L, en ligne ou en carré', x: '<p>Les photos n’ont pas besoin d’être prises en carré ou en rang. Une photo peut être derrière l’autre, à côté, ou au bout d’un corridor qui tourne.</p><p>Placez simplement chaque point là où la photo a été prise : les flèches pointeront du bon côté.</p>' },
-    { el: '#chain', t: 'Raccourci', x: '<p>Relie d’un coup les photos de chaque groupe, dans l’ordre de l’étape Photos. Ajoutez ensuite les liens entre les groupes (ex. corridor → atelier).</p>' },
-  ],
-  orient: [
-    { t: 'Pourquoi orienter ?', x: '<p>La caméra n’était pas toujours tournée du même côté. Pour que les flèches pointent au bon endroit, il suffit d’<b>un clic par photo</b>.</p>' },
-    { el: '#prompt', t: 'La consigne', x: '<p>Elle indique quelle photo voisine chercher. Les pastilles permettent d’en choisir une autre.</p>' },
-    { el: '#slot-orient', demo: 'orienter', t: 'Régler la boussole', x: '<p>Tournez dans la photo jusqu’à voir l’endroit où était le trépied de la photo voisine (une porte, un passage, un poste de travail), puis cliquez dessus.</p><p>Les flèches de toutes les voisines apparaissent aussitôt.</p><p>Avec les photos d’exemple, essayez : avant le clic, la boussole est fausse. Cliquez le trépied jaune de la photo voisine pour la replacer.</p>' },
-    { el: '#omini', t: 'Vérifier', x: '<p>Le cône orange doit suivre la direction où vous regardez. Si une flèche est mal placée, recliquez, ou déplacez le point sur le plan.</p>' },
-    { el: '#onext', t: 'Photo suivante', x: '<p>Passez à la prochaine photo à orienter. La barre de progression montre ce qui reste.</p>' },
-  ],
-  apercu: [
-    { el: '#slot-apercu', t: 'Essayer la visite', x: '<p>Visitez comme un visiteur : cliquez les flèches orange pour avancer. La mini-carte montre où vous êtes ; on peut aussi y cliquer un point.</p>' },
-  ],
-  publier: [
-    { t: 'Publier', x: '<p>Publier envoie la visite sur le site web. Les photos sont allégées automatiquement ; vos originaux ne changent pas.</p>' },
-    { el: '#pub-title', t: 'L’accueil de la visite', x: '<p>Le titre, le texte d’accueil et la saison des photos s’affichent sur la page d’accueil. La date de publication s’ajoute toute seule : elle dit aux visiteurs si les photos sont récentes.</p>' },
-    { el: '#check', t: 'La vérification', x: '<p>Les points d’exclamation signalent ce qui manque. Rien n’est bloquant : vous pouvez publier et revenir corriger plus tard.</p>' },
-    { el: '#gh-box', t: 'Publier directement', x: '<p>Il faut un jeton GitHub (une clé personnelle). Il se colle une seule fois ; la marche à suivre est dans « Obtenir un jeton ».</p>' },
-    { el: '#zip-box', t: 'Sans jeton', x: '<p>Téléchargez le paquet et remettez-le à l’administrateur du site.</p>' },
-  ],
+/* ---------- guide pas à pas ----------
+   Un mot de bienvenue présente le menu 1 à 5. Ensuite, dans chaque étape, une seule chose clignote :
+   l'action à faire maintenant, avec une courte consigne. Le guide avance tout seul quand l'action est faite.
+   « Je n'ai plus besoin d'aide pour cette étape » l'éteint pour l'étape ; « ? Aide » le rallume. */
+const STEPS = { photos: [1, 'Photos'], plan: [2, 'Plan'], orient: [3, 'Orienter'], apercu: [4, 'Aperçu'], publier: [5, 'Publier'] };
+const jget = k => { try { return JSON.parse(store.get(k)) || []; } catch (_) { return []; } };
+const C = { off: new Set(jget('v360-aide-off')), ok: new Set(jget('v360-aide-ok')), tried: false, published: false, id: '', el: null, welcome: false };
+const saveC = () => { store.set('v360-aide-off', JSON.stringify([...C.off])); store.set('v360-aide-ok', JSON.stringify([...C.ok])); };
+const done = id => C.ok.has(S.view + ':' + id);
+const next = (v, x) => ({ id: 'vers-' + v, el: `#steps [data-v=${v}]`, x });
+// toutes les photos placées d'un même genre (vraies ou exemples) forment-elles un seul réseau ?
+function linkedUp(ps) {
+  if (ps.length < 2) return true;
+  const ids = new Set(ps.map(p => p.id)), seen = new Set([ps[0].id]), todo = [ps[0].id];
+  while (todo.length) { const a = todo.pop(); for (const l of S.links) { const b = l.a === a ? l.b : l.b === a ? l.a : null; if (b && ids.has(b) && !seen.has(b)) { seen.add(b); todo.push(b); } } }
+  return seen.size === ids.size;
+}
+const TASKS = {
+  photos() {
+    if (!S.photos.length) return { id: 'importer', el: '#pick', ok: 'Pratiquer avec des exemples', run: () => $('#demo-load').click(),
+      x: 'Commencez ici : <b>choisissez vos photos 360</b>.<br>Pas encore de photos ? Pratiquez avec 4 photos d’exemple : elles ne sont jamais publiées.' };
+    const g = groups(S.photos).find(([g]) => !gi(g).secteur);
+    if (g) return { id: 'secteur', el: `[data-gsec="${gList.findIndex(x => x[0] === g[0])}"]`,
+      x: `Choisissez le <b>secteur de formation</b> du groupe « ${esc(g[0])} ».` };
+    if (!done('classer')) return { id: 'classer', el: '#sections .sec', demo: 'classer', ok: 'C’est fait',
+      x: 'Vérifiez les groupes : <b>un groupe par secteur</b>, dans l’ordre de la visite. Cliquez un nom pour le corriger ; glissez une photo pour la changer de groupe.' };
+    return next('plan', 'Les photos sont prêtes. Passez à l’<b>étape 2 : Plan</b>.');
+  },
+  plan() {
+    if (!S.photos.length) return next('photos', 'Ajoutez d’abord des photos à l’<b>étape 1</b>.');
+    if (!S.planURL && !done('fond') && !S.photos.some(placed)) return { id: 'fond', el: '#planfile-btn', ok: 'Pas de plan, continuer',
+      x: 'Avez-vous le plan de l’école ? <b>Importez-le ici</b> (une capture d’écran suffit).' };
+    const un = S.photos.filter(p => !placed(p));
+    if (un.length) {
+      const p = P(S.sel);
+      if (!p || placed(p)) return { id: 'choisir', el: `#plan-list [data-id="${un[0].id}"]`, x: `Choisissez la photo <b>« ${esc(un[0].name)} »</b>.` };
+      return { id: 'placer', el: '#plan', demo: 'plan',
+        x: `Regardez la photo <b>« ${esc(p.name)} »</b>, puis cliquez sur le plan <b>à l’endroit où elle a été prise</b>. La suivante se choisit toute seule.` };
+    }
+    if (!S.links.length) return { id: 'chaine', el: '#chain',
+      x: 'Toutes les photos sont placées. Reliez maintenant les voisines. Le plus simple : <b>« Relier chaque groupe en chaîne »</b>.' };
+    const pl = S.photos.filter(placed);
+    if (!linkedUp(pl.filter(p => !p.demo)) || !linkedUp(pl.filter(p => p.demo))) return S.mode === 'link'
+      ? { id: 'relier2', el: '#plan', demo: 'plan', x: 'Cliquez un point, puis <b>son voisin</b> (ex. le corridor, puis l’atelier). Chaque lien deviendra une flèche.' }
+      : { id: 'relier', el: '#m-link', x: 'Certaines photos ne sont pas encore reliées aux autres. Cliquez <b>Relier</b>.' };
+    return next('orient', 'Le plan est prêt. Passez à l’<b>étape 3 : Orienter</b>.');
+  },
+  orient() {
+    const l = oList();
+    if (!l.length) return next('plan', 'Placez et reliez d’abord les photos à l’<b>étape 2</b>.');
+    const left = l.filter(p => !isDone(p));
+    if (!left.length) return next('apercu', 'Toutes les photos sont orientées. Passez à l’<b>étape 4 : Aperçu</b>.');
+    const p = P(S.oSel), t = P(S.oTarget);
+    if (p && !isDone(p)) return { id: 'clic', el: '#slot-orient', demo: 'orienter',
+      x: `Tournez dans la photo jusqu’à voir où se trouve <b>« ${esc(t ? t.name : '')} »</b>, puis <b>cliquez à cet endroit</b>.` };
+    return { id: 'suivante', el: '#onext', x: `Photo orientée ✓ Les flèches pointent-elles au bon endroit ? Passez à la suivante (${left.length} restante${left.length > 1 ? 's' : ''}).` };
+  },
+  apercu() {
+    if (!S.photos.some(placed)) return next('plan', 'Placez d’abord les photos à l’<b>étape 2</b>.');
+    if (!C.tried && !done('essai')) return { id: 'essai', el: '#slot-apercu', ok: 'C’est fait',
+      x: 'Essayez la visite comme un visiteur : <b>cliquez une flèche</b> pour avancer.' };
+    return next('publier', 'Tout fonctionne ? Passez à l’<b>étape 5 : Publier</b>.');
+  },
+  publier() {
+    if (!pub().length) return next('photos', 'Rien à publier : les photos d’exemple ne le sont jamais. Ajoutez vos photos à l’<b>étape 1</b>.');
+    if (!done('accueil')) return { id: 'accueil', el: '#pub-title', ok: 'C’est fait', x: 'Écrivez le <b>titre</b> et le <b>texte d’accueil</b> que verront les visiteurs.' };
+    if (!done('verif')) return { id: 'verif', el: '#check', ok: 'C’est fait', x: 'Lisez la vérification. Les <b>!</b> montrent ce qui manque ; rien n’empêche de publier.' };
+    if (C.published) return done('fini') ? null : { id: 'fini', el: '#log', ok: 'Terminer', x: '<b>Bravo, la visite est publiée !</b> Elle sera en ligne dans une à deux minutes.' };
+    if (!$('#token').value.trim()) return { id: 'jeton', el: '#token',
+      x: 'Collez votre <b>jeton GitHub</b>. Pas de jeton ? Ouvrez « Obtenir un jeton » plus bas, ou téléchargez le paquet .zip.' };
+    return { id: 'envoyer', el: '#publish', x: 'Tout est prêt : cliquez <b>« Publier la visite »</b>.' };
+  },
 };
-let tour = null, tourDemo = null;
+const cb = $('#coach');
+let coachRAF = 0, coachTimer = 0;
+function coachSoon() { cancelAnimationFrame(coachRAF); coachRAF = requestAnimationFrame(coach); }
+function unpulse() { document.querySelectorAll('.coach-on').forEach(x => x.classList.remove('coach-on')); }
+function coach() {
+  unpulse();
+  const t = !C.welcome && !C.off.has(S.view) && TASKS[S.view]?.();
+  const el = t && t.el && document.querySelector(t.el);
+  if (!t || !el) { cb.hidden = true; C.el = null; C.id = ''; clearInterval(coachTimer); return; }
+  const [n, nom] = STEPS[S.view];
+  $('#coach-k').textContent = `Étape ${n} sur 5 · ${nom}`;
+  $('#coach-x').innerHTML = t.x;
+  $('#coach-ok').hidden = !t.ok; $('#coach-ok').textContent = t.ok || '';
+  $('#coach-ok').dataset.id = t.id; C.run = t.run || null;
+  $('#coach-demo').hidden = !t.demo || !window.Demo; $('#coach-demo').dataset.demo = t.demo || '';
+  $('#coach-off').hidden = false;
+  el.classList.add('coach-on');
+  cb.hidden = false;
+  const fresh = C.id !== S.view + ':' + t.id;
+  C.id = S.view + ':' + t.id; C.el = el;
+  if (fresh) {
+    const r = el.getBoundingClientRect();
+    if (r.top < 70 || r.bottom > innerHeight) el.scrollIntoView({ block: r.height > innerHeight * .6 ? 'start' : 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }
+  placeCoach();
+  clearInterval(coachTimer); coachTimer = setInterval(placeCoach, 250);
+}
+// la bulle se place sous l'élément qui clignote, sinon au-dessus, sinon en bas de l'écran
+function placeCoach() {
+  const el = C.el; if (cb.hidden || !el) return;
+  if (!el.isConnected) { coachSoon(); return; }
+  const r = el.getBoundingClientRect(), W = innerWidth, H = innerHeight, bw = cb.offsetWidth, bh = cb.offsetHeight, m = 10, gap = 14;
+  let y, side = '';
+  if (r.bottom >= 0 && r.top <= H) {
+    if (r.bottom + gap + bh <= H - m) { y = r.bottom + gap; side = 'up'; }
+    else if (r.top - gap - bh >= 64) { y = r.top - gap - bh; side = 'down'; }
+  }
+  let x = Math.max(m, Math.min(W - bw - m, r.left + r.width / 2 - bw / 2));
+  if (!side) { y = H - bh - m; x = r.left + r.width / 2 > W / 2 ? m : W - bw - m; }   // en bas, du côté opposé à l'élément
+  cb.className = side;
+  cb.style.left = x + 'px'; cb.style.top = y + 'px';
+  cb.style.setProperty('--ax', Math.max(18, Math.min(bw - 18, r.left + r.width / 2 - x)) + 'px');
+}
+$('#coach-ok').addEventListener('click', e => { if (C.run) { C.run(); return; } C.ok.add(S.view + ':' + e.currentTarget.dataset.id); saveC(); coach(); });
+$('#coach-demo').addEventListener('click', e => Demo.open(e.currentTarget.dataset.demo));
+$('#coach-off').addEventListener('click', () => {
+  C.off.add(S.view); saveC(); unpulse(); clearInterval(coachTimer);
+  // dernière bulle, au-dessus du bouton « ? Aide », pour savoir où rallumer l'aide
+  C.el = $('#help'); C.id = '';
+  $('#coach-k').textContent = 'Aide masquée';
+  $('#coach-x').innerHTML = 'Le bouton <b>« ? Aide »</b> la ramène quand vous voulez.';
+  $('#coach-ok').hidden = $('#coach-demo').hidden = $('#coach-off').hidden = true; C.run = null;
+  placeCoach();
+  setTimeout(() => { if (C.off.has(S.view)) coach(); }, 4000);
+});
+$('#help').addEventListener('click', () => {
+  if (C.welcome) return;
+  C.off.delete(S.view);
+  for (const k of [...C.ok]) if (k.startsWith(S.view + ':')) C.ok.delete(k);
+  saveC(); C.id = ''; coach();
+});
+addEventListener('resize', placeCoach);
+addEventListener('scroll', placeCoach, true);
+document.addEventListener('change', coachSoon, true);
+document.addEventListener('input', e => { if (e.target.id === 'token') coachSoon(); }, true);
+
+/* mot de bienvenue : une seule fois, il présente le menu en étapes */
 const tourEl = $('#tour'), hole = $('#tour-hole'), box = $('#tour-box');
-function runTour(steps) { tour = { steps, i: 0 }; tourEl.classList.add('on'); showStep(); }
-function endTour() { tourDemo && tourDemo.stop(); tourDemo = null; tourEl.classList.remove('on'); const then = tour?.then; tour = null; then && then(); }
-function showStep() {
-  const s = tour.steps[tour.i], el = s.el && $(s.el), vis = el && el.offsetParent !== null && el.getBoundingClientRect().width > 0;
-  $('#tour-t').textContent = s.t;
-  tourDemo && tourDemo.stop(); tourDemo = null;
-  const demo = s.demo && window.Demo;
-  box.classList.toggle('wide', !!demo);
-  if (demo) {
-    $('#tour-x').innerHTML = `<div class="tdemo"></div><details class="tx"${Demo.texte() ? ' open' : ''}><summary>Lire l’explication</summary>${s.x}</details>`;
-    tourDemo = Demo.mount($('#tour-x .tdemo'), s.demo, { texte: Demo.texte() });
-    $('#tour-x details').addEventListener('toggle', e => { Demo.setTexte(e.target.open); $('#tour-x .tdemo').classList.toggle('dm-text', e.target.open); requestAnimationFrame(() => place(vis ? el : null)); });
-  } else $('#tour-x').innerHTML = s.x;
-  $('#tour-c').textContent = `${tour.i + 1} / ${tour.steps.length}`;
-  $('#tour-p').disabled = tour.i === 0; $('#tour-n').textContent = tour.i === tour.steps.length - 1 ? 'Terminer' : 'Suivant';
-  if (vis) el.scrollIntoView({ block: 'center', behavior: 'instant' });
-  requestAnimationFrame(() => place(vis ? el : null));
+function welcome() {
+  C.welcome = true; coach();
+  const first = !S.photos.length;
+  $('#tour-n').textContent = first ? 'Commencer l’étape 1' : 'Continuer';
+  tourEl.classList.add('on');
+  requestAnimationFrame(() => place($('#steps')));
   $('#tour-n').focus();
+}
+function endWelcome() {
+  store.set('v360-aide-bienvenue', '1'); tourEl.classList.remove('on'); C.welcome = false;
+  if (!S.photos.length && S.view !== 'photos') { try { history.replaceState(null, '', '#photos'); } catch (_) {} go('photos'); } else coach();
 }
 function place(el) {
   const W = innerWidth, H = innerHeight, bw = box.offsetWidth, bh = box.offsetHeight, m = 12;
-  if (!el) {
-    Object.assign(hole.style, { left: W / 2 + 'px', top: H / 2 + 'px', width: '0px', height: '0px' });
-    box.style.left = (W - bw) / 2 + 'px'; box.style.top = Math.max(m, (H - bh) / 2) + 'px'; return;
-  }
   const r = el.getBoundingClientRect(), pad = 6;
-  const top = Math.max(4, r.top - pad), bottom = Math.min(H - 4, r.bottom + pad);
-  Object.assign(hole.style, { left: r.left - pad + 'px', top: top + 'px', width: r.width + pad * 2 + 'px', height: Math.max(0, bottom - top) + 'px' });
-  let y = bottom + m;
-  if (y + bh > H - m) y = top - m - bh;
-  if (y < m) y = Math.max(m, H - bh - m);
-  box.style.top = y + 'px';
-  box.style.left = Math.max(m, Math.min(W - bw - m, r.left + r.width / 2 - bw / 2)) + 'px';
+  Object.assign(hole.style, { left: r.left - pad + 'px', top: Math.max(4, r.top - pad) + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
+  box.style.top = Math.min(H - bh - m, r.bottom + pad + m) + 'px';
+  box.style.left = Math.max(m, Math.min(W - bw - m, r.left)) + 'px';
 }
-$('#tour-n').addEventListener('click', () => { if (tour.i < tour.steps.length - 1) { tour.i++; showStep(); } else endTour(); });
-$('#tour-p').addEventListener('click', () => { if (tour.i > 0) { tour.i--; showStep(); } });
-$('#tour-q').addEventListener('click', endTour);
-addEventListener('keydown', e => { if (!tour) return; if (e.key === 'Escape') endTour(); if (e.key === 'ArrowRight') $('#tour-n').click(); if (e.key === 'ArrowLeft') $('#tour-p').click(); });
-addEventListener('resize', () => { if (tour) showStep(); });
-$('#help').addEventListener('click', () => runTour(TOURS[S.view]));
-function autoTour() {
-  if (tour) return;
-  const k = 'v360-guide-' + S.view;
-  if (store.get(k)) return;
-  store.set(k, '1');
-  if (S.view === 'photos' && !store.get('v360-guide-intro')) { store.set('v360-guide-intro', '1'); runTour(TOURS.intro.concat(TOURS.photos)); return; }
-  runTour(TOURS[S.view]);
-}
+$('#tour-n').addEventListener('click', endWelcome);
+addEventListener('keydown', e => { if (C.welcome && e.key === 'Escape') endWelcome(); });
+addEventListener('resize', () => { if (C.welcome) place($('#steps')); });
 
 /* ---------- navigation ---------- */
 function renderNav() {
@@ -667,6 +742,7 @@ function renderNav() {
   $('#c-plan').textContent = `${S.photos.filter(placed).length}/${S.photos.length}`;
   $('#c-orient').textContent = `${l.filter(isDone).length}/${l.length}`;
   document.querySelectorAll('#steps button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
+  coachSoon();
 }
 const views = ['photos', 'plan', 'orient', 'apercu', 'publier'];
 function render() {
@@ -675,7 +751,7 @@ function render() {
   V.st.onView = null;
   ({ photos: renderPhotos, plan: renderPlan, orient: renderOrient, apercu: renderApercu, publier: renderPublier })[S.view]();
 }
-function go(v) { S.view = views.includes(v) ? v : 'photos'; render(); setTimeout(autoTour, 300); }
+function go(v) { S.view = views.includes(v) ? v : 'photos'; render(); }
 $('#steps').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; try { history.replaceState(null, '', '#' + b.dataset.v); } catch (_) {} go(b.dataset.v); });
 addEventListener('hashchange', () => go(location.hash.slice(1)));
 
@@ -696,5 +772,6 @@ addEventListener('hashchange', () => go(location.hash.slice(1)));
   } catch (e) { db = null; $('#save').textContent = 'Stockage local indisponible : le travail ne sera pas conservé'; }
   S.sel = S.photos[0]?.id || null;
   go(location.hash.slice(1));
+  if (!store.get('v360-aide-bienvenue')) welcome();
 })();
 }

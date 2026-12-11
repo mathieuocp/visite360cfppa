@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Éditeur de visite 360</title>
-<meta name="claude:search" content="Éditeur pour assembler une visite virtuelle à partir de photos 360. Une visite guidée explique chaque étape : importer et classer les photos par groupe, les placer sur un plan, cliquer une fois dans chaque photo pour l'orienter, prévisualiser, puis publier sur le site web.">
+<meta name="claude:search" content="Éditeur pour assembler une visite virtuelle à partir de photos 360. Un guide pas à pas fait clignoter l'action à faire dans chaque étape : importer et classer les photos par groupe, les placer sur un plan, cliquer une fois dans chaque photo pour l'orienter, prévisualiser, puis publier sur le site web.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Encode+Sans+Condensed:wght@600;700;800&family=Encode+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/theme.css">
@@ -100,7 +100,7 @@ details.help summary{cursor:pointer;font-weight:600;min-height:36px;display:flex
 details.help ol{padding-left:1.3em;margin:8px 0 0}
 details.help li{margin:4px 0}
 .okmsg{background:color-mix(in srgb,var(--ok) 14%,var(--paper));border:1px solid var(--ok);border-radius:10px;padding:12px 14px;margin-top:12px}
-/* visite guidée */
+/* mot de bienvenue */
 #tour{position:fixed;inset:0;z-index:100;display:none}
 #tour.on{display:block}
 #tour-hole{position:fixed;border-radius:12px;box-shadow:0 0 0 200vmax rgb(10 14 20/.62);transition:all .25s;pointer-events:none}
@@ -169,9 +169,22 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 .demo-btn::before{content:"▶ ";color:var(--acc)}
 .demo-btn.ex::before{content:none}.demo-btn.ex{text-decoration:underline;padding:0 2px}
 .badges span.ex{background:#8a5a00}
-#tour-box.wide{width:min(600px,calc(100vw - 24px))}
-#tour-box .tdemo{margin:4px 0 8px}
-#tour-box details.tx summary{cursor:pointer;color:var(--blue);font-weight:600;min-height:32px;display:flex;align-items:center}
+/* guide pas à pas : l'action à faire clignote, une bulle courte la nomme */
+.steps .sn{display:inline-grid;place-items:center;width:22px;height:22px;margin-right:-2px;border-radius:50%;border:2px solid currentColor;font-size:13px;line-height:1}
+.coach-on{outline:3px solid var(--acc)!important;outline-offset:3px;animation:coachp 1.4s ease-out infinite}
+@keyframes coachp{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 65%,transparent)}75%,100%{box-shadow:0 0 0 16px transparent}}
+@media(prefers-reduced-motion:reduce){.coach-on{animation:none}}
+#coach{position:fixed;z-index:90;width:min(330px,calc(100vw - 20px));background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 14px 8px;box-shadow:0 12px 30px rgb(0 0 0/.35);font-size:15px}
+#coach[hidden]{display:none}
+#coach.up::before,#coach.down::before{content:"";position:absolute;left:var(--ax,50%);width:14px;height:14px;margin-left:-7px;background:var(--ink);transform:rotate(45deg)}
+#coach.up::before{top:-6px}#coach.down::before{bottom:-6px}
+#coach p{margin:0}
+#coach .ck{font-size:13px;font-weight:700;color:color-mix(in srgb,var(--bg) 70%,transparent);margin-bottom:2px}
+#coach .cx b{color:light-dark(#ffb3b0,var(--acc))}
+#coach .cb{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:8px}
+#coach .demo-btn{color:var(--bg);padding:0}
+#coach .coff{display:block;border:0;background:none;color:inherit;opacity:.8;text-decoration:underline;cursor:pointer;font-size:13px;padding:6px 0 2px;min-height:32px;text-align:left}
+#coach .coff[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -183,14 +196,14 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 </div>
 <header class="top">
   <nav class="steps" id="steps" aria-label="Étapes">
-    <button data-v="photos">Photos <i id="c-photos">0</i></button>
-    <button data-v="plan">Plan <i id="c-plan">0</i></button>
-    <button data-v="orient">Orienter <i id="c-orient">0</i></button>
-    <button data-v="apercu">Aperçu</button>
-    <button data-v="publier">Publier</button>
+    <button data-v="photos"><b class="sn">1</b>Photos <i id="c-photos">0</i></button>
+    <button data-v="plan"><b class="sn">2</b>Plan <i id="c-plan">0</i></button>
+    <button data-v="orient"><b class="sn">3</b>Orienter <i id="c-orient">0</i></button>
+    <button data-v="apercu"><b class="sn">4</b>Aperçu</button>
+    <button data-v="publier"><b class="sn">5</b>Publier</button>
   </nav>
   <span class="save" id="save"></span>
-  <button class="btn sm" id="help">? Guide de cette étape</button>
+  <button class="btn sm" id="help" title="Afficher l’aide de cette étape">? Aide</button>
 </header>
 
 <section class="view" id="v-photos">
@@ -337,9 +350,18 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 
 <div id="tour" role="dialog" aria-modal="true" aria-labelledby="tour-t">
   <div id="tour-hole"></div>
-  <div id="tour-box"><h3 id="tour-t"></h3><div id="tour-x"></div>
-    <div class="tn"><span class="ct" id="tour-c"></span><button class="btn sm" id="tour-q">Quitter</button><button class="btn sm" id="tour-p">←</button><button class="btn sm pri" id="tour-n">Suivant</button></div>
+  <div id="tour-box"><h3 id="tour-t">Bienvenue !</h3>
+    <p>Pour publier la visite, suivez les <b>étapes 1 à 5</b> de ce menu, dans l’ordre.</p>
+    <p>Dans chaque étape, <b>ce qu’il faut faire clignote</b>. Faites-le : le guide passe tout seul à la suite.</p>
+    <p>Quand vous êtes à l’aise, cliquez « Je n’ai plus besoin d’aide pour cette étape ». Le bouton « ? Aide » la ramène.</p>
+    <div class="tn"><button class="btn pri" id="tour-n">Commencer l’étape 1</button></div>
   </div>
+</div>
+<div id="coach" role="status" aria-live="polite" hidden>
+  <p class="ck" id="coach-k"></p>
+  <p class="cx" id="coach-x"></p>
+  <div class="cb"><button class="btn sm pri" id="coach-ok" hidden></button><button class="demo-btn" id="coach-demo" hidden>Voir comment</button></div>
+  <button class="coff" id="coach-off">Je n’ai plus besoin d’aide pour cette étape</button>
 </div>
 
 <script src="assets/catalogue.js"></script>

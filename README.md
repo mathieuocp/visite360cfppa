@@ -5,7 +5,7 @@ Visite virtuelle 360° des ateliers, et l'outil pour l'assembler.
 | Page | Pour qui | Rôle |
 |---|---|---|
 | `index.html` | le public | la visite : accueil par secteur, navigation libre (flèches, Précédent / Suivant, menu des secteurs) et **présentation automatique** (panoramique, zoom, fondus, titres, narration ; lien direct : `#presentation`) |
-| `editeur.html` | l'équipe | assembler la visite, avec un guide pas à pas |
+| `editeur.html` | l'équipe | assembler la visite, avec un guide pas à pas (étapes 1 à 5) |
 
 ## Assembler une visite (editeur.html)
 
@@ -15,7 +15,7 @@ Visite virtuelle 360° des ateliers, et l'outil pour l'assembler.
 4. **Aperçu** : essayer la visite.
 5. **Publier** : envoie la visite dans le dossier `visite/` de ce dépôt (jeton GitHub requis), ou télécharge un paquet `.zip`.
 
-Le bouton « ? Guide de cette étape » relance la visite guidée à tout moment.
+Un mot de bienvenue présente le menu 1 à 5. Ensuite, dans chaque étape, l'action à faire clignote avec une courte consigne, et le guide avance quand elle est faite. « Je n'ai plus besoin d'aide pour cette étape » l'éteint pour cette étape ; le bouton « ? Aide » le rallume.
 Le travail en cours est gardé dans le navigateur (IndexedDB) ; « Reprendre la visite publiée » le recharge depuis le site.
 
 ## Hébergement
@@ -31,5 +31,5 @@ Site statique : GitHub Pages (Settings › Pages › Deploy from a branch › `m
 ## Fichiers
 
 - `assets/v360.js` : visionneuse 360 (WebGL), géométrie, plan — partagés.
-- `assets/editeur.js` : l'éditeur et sa visite guidée.
+- `assets/editeur.js` : l'éditeur et son guide pas à pas.
 - `visite/tour.json` + `visite/photos/` : la visite publiée.
