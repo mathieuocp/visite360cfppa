@@ -1,6 +1,6 @@
 /* Éditeur de visite 360 — CFP Pavillon-de-l'Avenir */
 {
-const { D, esc, wrapA, geo, makeViewer, planHTML, setCone, groups } = V360;
+const { D, TAU, esc, wrapA, geo, makeViewer, planHTML, setCone, groups } = V360;
 const $ = s => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const byName = (a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true });
@@ -41,7 +41,7 @@ function saveMeta() {
   clearTimeout(saveT); $('#save').textContent = 'Enregistrement…';
   saveT = setTimeout(async () => {
     const info = {};
-    for (const p of S.photos) info[p.id] = { x: p.x, y: p.y, sector: p.sector, name: p.name, order: p.order, demo: p.demo || undefined };
+    for (const p of S.photos) info[p.id] = { x: p.x, y: p.y, sector: p.sector, name: p.name, order: p.order, demo: p.demo || undefined, h: p.h ?? undefined, k: p.k ?? undefined };
     try {
       await tx('meta', 'readwrite', s => s.put({ links: S.links, sketch: S.sketch, planA: S.planA, title: S.title, info, ginfo: S.ginfo, site: S.site }, 'state'));
       $('#save').textContent = db ? 'Enregistré sur cet ordinateur' : 'Non enregistré (stockage indisponible)';
@@ -145,7 +145,7 @@ $('#loadpub').addEventListener('click', async e => {
     $('#imp').textContent = `Téléchargement ${++n} / ${T.photos.length}…`;
     try {
       const blob = await (await fetch('visite/' + q.file, { cache: 'no-store' })).blob();
-      await addPhoto({ id: q.id, name: q.name, sector: q.sector, blob, x: q.x, y: q.y, order: i });
+      const np = (await addPhoto({ id: q.id, name: q.name, sector: q.sector, blob, x: q.x, y: q.y, order: i })).p; np.h = q.h ?? null;
     } catch (_) {}
   }
   S.sketch = T.sketch || [];
@@ -335,16 +335,16 @@ function unplace(id) {
 const nextUnplaced = p => S.photos.find(q => !placed(q) && q.sector === p?.sector) || S.photos.find(q => !placed(q));
 function renderPlan() {
   coachSoon();
-  V.mount($('#slot-plan')); V.st.onPick = null; V.st.onSpot = null; V.setSpots([]);
-  const sp = P(S.sel); V.show(sp || null);
-  const o = sp ? offset(sp) : null;
-  V.st.onView = o != null ? (y => setCone(planBox, y + o)) : null;
-  planHTML(planBox, S, S.planURL, { sel: S.sel, from: S.from, cone: o != null ? V.st.yaw + o : null });
+  V.st.onView = null;
+  const sp = P(S.sel);
+  planBox.style.maxWidth = Math.max(360, (innerHeight - 340) * S.planA) + 'px';   // le plan tient dans l'écran
+  planHTML(planBox, S, S.planURL, { sel: S.sel, from: S.from });
+  drawCards();
   const un = S.photos.filter(p => !placed(p));
   $('#plan-h').textContent = un.length ? `Photos à placer (${un.length})` : 'Toutes les photos sont sur le plan ✓';
   $('#plan-hint').textContent = !S.photos.length ? 'Importez d’abord des photos à l’étape Photos.' :
-    un.length ? 'Choisissez une photo, regardez-la en dessous, puis cliquez sur le plan là où elle a été prise. Vous pouvez aussi la glisser sur le plan.' :
-    'Cliquez un point du plan pour revoir sa photo en dessous.';
+    un.length ? 'Choisissez une photo, puis cliquez sur le plan là où elle a été prise. Vous pouvez aussi la glisser sur le plan.' :
+    'Sur le plan, tournez chaque miniature pour qu’elle montre ce qui se trouve du côté de sa flèche.';
   $('#plan-list').innerHTML = un.length ? `<div class="plist">${un.map(p => `<button class="pth${p.id === S.sel ? ' sel' : ''}" draggable="true" data-id="${p.id}" title="${esc(p.sector)}"><img src="${p.thumbURL}" alt=""><span>${esc(p.name)}</span></button>`).join('')}</div>` : '';
   $('#m-move').classList.toggle('on', S.mode === 'move'); $('#m-link').classList.toggle('on', S.mode === 'link'); $('#m-draw').classList.toggle('on', S.mode === 'draw');
   $('#sk-clear').hidden = S.mode !== 'draw' || !S.sketch.length; planBox.classList.toggle('drawing', S.mode === 'draw');
@@ -360,7 +360,7 @@ function renderPlan() {
   if (seuls.length && S.mode === 'link' && !S.from) { $('#mode-hint').textContent = `Les points encerclés de jaune n’ont aucun lien : ${seuls.map(p => `« ${p.name} »`).join(', ')}. Cliquez-en un, puis son voisin.`; return; }
   $('#mode-hint').textContent = S.mode === 'move'
     ? (sel ? `Cliquez sur le plan pour poser « ${sel.name} ». Glissez un point pour le déplacer.` :
-      placed(sp) ? `Point « ${sp.name} » choisi : touche Suppr (Delete) pour le retirer, ou glissez-le pour le déplacer.` : un.length ? 'Choisissez une photo à gauche. Glissez un point pour le déplacer.' : 'Glissez un point pour le déplacer. Quand tout est en place : 2 Relier.')
+      placed(sp) ? `Point « ${sp.name} » choisi : touche Suppr (Delete) pour le retirer, ou glissez-le pour le déplacer.` : un.length ? 'Choisissez une photo à gauche. Glissez un point pour le déplacer.' : 'Glissez le nom d’une photo pour la déplacer. Glissez dans sa miniature pour la tourner : elle doit montrer ce qui se trouve du côté de la flèche, par exemple la photo voisine. Molette : zoom.')
     : (S.from ? `Cliquez maintenant le point voisin de « ${P(S.from)?.name} ». (Deux points déjà reliés : le lien est retiré.)` : 'Cliquez un point, puis son voisin : le lien se crée. Glisser un point le déplace toujours.');
 }
 $('#plan-list').addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) { S.sel = c.dataset.id; S.mode = 'move'; S.from = null; renderPlan(); } });
@@ -452,11 +452,80 @@ function drawDraft(mouse) {                 // le trait en cours, avec un élast
   if (!pl) { pl = document.createElementNS('http://www.w3.org/2000/svg', 'polyline'); pl.setAttribute('class', 'sk cur'); pl.setAttribute('vector-effect', 'non-scaling-stroke'); svg.append(pl); }
   pl.setAttribute('points', S.draft.concat(mouse ? [mouse] : []).map(q => `${q.x * 100},${q.y * 100}`).join(' '));
 }
+/* miniatures sur le plan : chaque photo placée montre ce qu'elle voit dans la direction de sa flèche.
+   On la tourne (glisser dedans) et on zoome (molette) ; ce qu'elle montre doit être ce qui se trouve vers la flèche.
+   Tourner la miniature oriente la photo : p.h = direction de la flèche − angle montré. */
+const CW = 128, CH = 64;
+const smallPano = p => p._pano || (p._pano = new Promise(async ok => {
+  try {
+    const bmp = await createImageBitmap(p.blob), c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+    c.getContext('2d').drawImage(bmp, 0, 0, 1024, 512); bmp.close && bmp.close();
+    c.toBlob(b => ok(URL.createObjectURL(b)), 'image/jpeg', .8);
+  } catch (_) { ok(p.thumbURL); }
+}));
+function cardDir(p) {                       // la flèche vise la première voisine placée, sinon le haut du plan
+  const n = nbrsSorted(p).find(n => placed(n.q));
+  return n ? bearing(p, n.q) : 0;
+}
+const cardLon = p => p.h != null ? wrapA(cardDir(p) - p.h) : (p.look || 0);
+function paintCard(p) {
+  const mv = planBox.querySelector(`.pcard[data-id="${p.id}"] .mv`); if (!mv) return;
+  const k = p.k || 3, W = CW * k;
+  mv.style.backgroundSize = `${W}px ${W / 2}px`;
+  mv.style.backgroundPosition = `${CW / 2 - (cardLon(p) / TAU + .5) * W}px ${CH / 2 - W / 4}px`;
+}
+function placeCard(p) {
+  const c = planBox.querySelector(`.pcard[data-id="${p.id}"]`), cone = planBox.querySelector(`.pcone[data-id="${p.id}"]`);
+  if (!c || !placed(p)) return;
+  const dir = cardDir(p), R = 58;               // la carte se met derrière le point, la flèche devant
+  c.style.left = cone.style.left = p.x * 100 + '%'; c.style.top = cone.style.top = p.y * 100 + '%';
+  // reste dans le cadre du plan
+  const bw = planBox.clientWidth, bh = planBox.clientHeight, px = p.x * bw, py = p.y * bh, hw = CW / 2 + 2, hh = 44;
+  const cx = Math.max(hw, Math.min(bw - hw, px - Math.sin(dir) * R)), cy = Math.max(hh, Math.min(bh - hh, py + Math.cos(dir) * R));
+  c.style.transform = `translate(calc(-50% + ${cx - px}px), calc(-50% + ${cy - py}px))`;
+  cone.style.transform = `rotate(${dir * D}deg)`;
+  paintCard(p);
+}
+function drawCards() {
+  const ps = S.photos.filter(placed);
+  planBox.insertAdjacentHTML('beforeend', ps.map(p => `<div class="pcone${p.h != null ? ' ok' : ''}" data-id="${p.id}"></div>
+    <div class="pcard${p.id === S.sel ? ' sel' : ''}${p.h != null ? ' ok' : ''}" data-id="${p.id}">
+      <div class="nb" data-id="${p.id}" title="Glisser pour déplacer · cliquer pour choisir">${esc(p.name)}<i>${p.h != null ? '✓' : ''}</i></div>
+      <div class="mv" title="Glissez pour tourner · molette pour zoomer"></div>
+      <div class="zz"><button data-z="-1" aria-label="Dézoomer">−</button><button data-z="1" aria-label="Zoomer">+</button></div></div>`).join(''));
+  for (const p of ps) { placeCard(p); smallPano(p).then(u => { const mv = planBox.querySelector(`.pcard[data-id="${p.id}"] .mv`); if (mv) mv.style.backgroundImage = `url("${u}")`; }); }
+}
+let turn = null;
+planBox.addEventListener('pointerdown', e => {
+  const z = e.target.closest('.pcard .zz button');
+  if (z) { e.stopImmediatePropagation(); const p = P(z.closest('.pcard').dataset.id); p.k = Math.max(1.5, Math.min(7, (p.k || 3) * (z.dataset.z > 0 ? 1.25 : .8))); paintCard(p); saveMeta(); return; }
+  const mv = S.mode !== 'draw' && e.target.closest('.pcard .mv'); if (!mv) return;
+  const p = P(mv.closest('.pcard').dataset.id);
+  turn = { p, x: e.clientX, lon: cardLon(p), moved: false }; mv.setPointerCapture(e.pointerId);
+}, true);
+planBox.addEventListener('pointermove', e => {
+  if (!turn) return;
+  const dx = e.clientX - turn.x; if (Math.abs(dx) > 3 && !turn.moved) { turn.moved = true; snap(); }
+  if (!turn.moved) return;
+  const p = turn.p, lon = wrapA(turn.lon - dx / (CW * (p.k || 3)) * TAU);
+  p.h = wrapA(cardDir(p) - lon); paintCard(p);
+  const c = planBox.querySelector(`.pcard[data-id="${p.id}"]`); c.classList.add('ok'); c.querySelector('.nb i').textContent = '✓';
+  planBox.querySelector(`.pcone[data-id="${p.id}"]`).classList.add('ok');
+}, true);
+planBox.addEventListener('pointerup', () => {
+  if (!turn) return; const { p, moved } = turn; turn = null;
+  if (moved) { saveMeta(); renderNav(); } else { S.sel = p.id; renderPlan(); }
+}, true);
+planBox.addEventListener('wheel', e => {
+  const mv = e.target.closest('.pcard .mv'); if (!mv) return; e.preventDefault();
+  const p = P(mv.closest('.pcard').dataset.id); p.k = Math.max(1.5, Math.min(7, (p.k || 3) * (e.deltaY < 0 ? 1.12 : .9))); paintCard(p); saveMeta();
+}, { passive: false });
 let pdrag = null;
 planBox.addEventListener('pointerdown', e => {
-  const r = planBox.getBoundingClientRect(), d = e.target.closest('.dot');
+  const r = planBox.getBoundingClientRect(), d = e.target.closest('.dot, .pcard .nb');
   planBox.focus({ preventScroll: true });
   if (S.mode === 'draw') { drawClick(e); return; }
+  if (e.target.closest('.pcard .mv')) return;               // tourner la miniature : géré plus bas
   if (d) { pdrag = { id: d.dataset.id, el: d, sx: e.clientX, sy: e.clientY, moved: false, snapped: false }; planBox.setPointerCapture(e.pointerId); return; }
   if (S.mode === 'link') { S.from = null; renderPlan(); return; }
   const p = P(S.sel); if (!p || placed(p)) return;          // un point déjà placé se déplace en le glissant
@@ -474,9 +543,10 @@ planBox.addEventListener('pointermove', e => {
   if (!pdrag.snapped) { snap(); pdrag.snapped = true; }
   const r = planBox.getBoundingClientRect(), p = P(pdrag.id);
   p.x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); p.y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
-  pdrag.el.style.left = p.x * 100 + '%'; pdrag.el.style.top = p.y * 100 + '%';
-  const c = planBox.querySelector('.cone'); if (c && pdrag.id === S.sel) { c.style.left = p.x * 100 + '%'; c.style.top = p.y * 100 + '%'; }
-  planBox.querySelector('svg').innerHTML = S.links.map(l => { const a = P(l.a), b = P(l.b); return placed(a) && placed(b) ? `<line x1="${a.x * 100}" y1="${a.y * 100}" x2="${b.x * 100}" y2="${b.y * 100}" vector-effect="non-scaling-stroke"/>` : ''; }).join('');
+  const dot = planBox.querySelector(`.dot[data-id="${pdrag.id}"]`); if (dot) { dot.style.left = p.x * 100 + '%'; dot.style.top = p.y * 100 + '%'; }
+  for (const q of [p, ...nbrs(p).map(n => n.q)]) placeCard(q);
+  const svg = planBox.querySelector('svg'); svg.querySelectorAll('line').forEach(l => l.remove());
+  svg.insertAdjacentHTML('beforeend', S.links.map(l => { const a = P(l.a), b = P(l.b); return placed(a) && placed(b) ? `<line x1="${a.x * 100}" y1="${a.y * 100}" x2="${b.x * 100}" y2="${b.y * 100}" vector-effect="non-scaling-stroke"/>` : ''; }).join(''));
 });
 planBox.addEventListener('pointerup', () => {
   if (!pdrag) return; const { id, moved } = pdrag; pdrag = null;
@@ -512,7 +582,7 @@ function renderOrient() {
   V.st.onSpot = null;
   V.st.onPick = ({ lon }) => {
     const n = ns.find(n => n.q.id === S.oTarget); if (!n) return;
-    n.l[n.side] = lon; saveMeta();
+    n.l[n.side] = lon; p.h = null; saveMeta();
     const nx = ns.find(m => m.l[m.side] == null); if (nx) S.oTarget = nx.q.id;
     renderOrient(); renderNav();
   };
@@ -530,7 +600,7 @@ $('#onext').addEventListener('click', () => {
   const nx = l.slice(i + 1).concat(l.slice(0, i)).find(p => !isDone(p));
   if (nx) { S.oSel = nx.id; S.oTarget = null; renderOrient(); } else ostep(1);
 });
-$('#oclear').addEventListener('click', () => { const p = P(S.oSel); if (!p) return; for (const n of nbrs(p)) n.l[n.side] = null; saveMeta(); renderOrient(); renderNav(); });
+$('#oclear').addEventListener('click', () => { const p = P(S.oSel); if (!p) return; for (const n of nbrs(p)) n.l[n.side] = null; p.h = null; saveMeta(); renderOrient(); renderNav(); });
 
 /* ---------- étape Aperçu ---------- */
 function renderApercu() {
@@ -610,7 +680,7 @@ function tourJSON() {
     groups: groups(pub()).map(([name]) => ({ name, secteur: gi(name).secteur || 'Autres lieux', desc: gi(name).desc, url: gi(name).url })),
     plan: S.planBlob ? `plan.${extOf(S.planBlob)}` : null,
     sketch: S.sketch.length ? S.sketch : undefined,
-    photos: pub().map(p => ({ id: p.id, name: p.name, sector: p.sector, file: `photos/${p.id}.jpg`, x: p.x, y: p.y })),
+    photos: pub().map(p => ({ id: p.id, name: p.name, sector: p.sector, file: `photos/${p.id}.jpg`, x: p.x, y: p.y, h: p.h ?? undefined })),
     links: S.links.filter(l => P(l.a) && P(l.b) && !P(l.a).demo && !P(l.b).demo).map(({ a, b, ya, yb }) => ({ a, b, ya, yb })),
   };
 }
@@ -824,6 +894,7 @@ $('#help').addEventListener('click', () => {
   saveC(); C.id = ''; coach();
 });
 addEventListener('resize', placeCoach);
+addEventListener('resize', () => { if (S.view === 'plan') renderPlan(); });
 addEventListener('scroll', placeCoach, true);
 document.addEventListener('change', coachSoon, true);
 document.addEventListener('input', e => { if (e.target.id === 'token') coachSoon(); }, true);
@@ -881,7 +952,7 @@ addEventListener('hashchange', () => go(location.hash.slice(1)));
     const [recs, meta, plan] = await Promise.all([tx('photos', 'readonly', s => s.getAll()), tx('meta', 'readonly', s => s.get('state')), tx('meta', 'readonly', s => s.get('plan'))]);
     const info = meta?.info || {};
     S.photos = (recs || []).sort(byName).map((r, i) => ({ ...r, thumbURL: URL.createObjectURL(r.thumb),
-      x: info[r.id]?.x ?? null, y: info[r.id]?.y ?? null, sector: info[r.id]?.sector || sectorOf(r.name),
+      x: info[r.id]?.x ?? null, y: info[r.id]?.y ?? null, h: info[r.id]?.h ?? null, k: info[r.id]?.k ?? null, sector: info[r.id]?.sector || sectorOf(r.name),
       name: info[r.id]?.name || r.name, order: info[r.id]?.order ?? i, demo: !!(r.demo || info[r.id]?.demo) }));
     sortPhotos(); renumber();
     S.sketch = meta?.sketch || [];

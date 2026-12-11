@@ -21,6 +21,7 @@ window.V360 = (() => {
     }
     function offset(p) {
       if (!placed(p)) return null;
+      if (p.h != null) return p.h;                 // orientée en tournant sa miniature sur le plan
       let s = 0, c = 0, n = 0;
       for (const { q, l, side } of nbrs(p)) {
         const y = l[side];
