@@ -311,20 +311,19 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
         <h2>Publier sur le site</h2>
         <p class="hint">La visite est envoyée dans le dépôt GitHub du site. Elle est en ligne une à deux minutes plus tard.</p>
         <label class="field"><span>Dépôt (propriétaire/nom)</span><input id="repo" placeholder="mathieuocp/visite360cfppa" autocomplete="off"></label>
-        <label class="field"><span>Jeton d'accès GitHub</span><input id="token" type="password" placeholder="github_pat_…" autocomplete="off"></label>
+        <label class="field"><span>Jeton d'accès GitHub</span><input id="token" type="password" placeholder="ghp_… ou github_pat_…" autocomplete="off"></label>
         <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:15px"><input type="checkbox" id="remember" style="width:20px;height:20px"> Se souvenir du jeton sur cet ordinateur</label>
         <div class="navrow"><button class="btn pri" id="publish">Publier la visite</button></div>
         <div class="log" id="log" aria-live="polite"></div>
         <details class="help">
           <summary>Obtenir un jeton (une seule fois)</summary>
           <ol>
-            <li>Ayez un compte GitHub ayant accès au dépôt (l'administrateur vous ajoute comme collaboratrice ou collaborateur).</li>
-            <li>Ouvrez <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com › Settings › Developer settings › Fine-grained tokens</a>.</li>
-            <li>Repository access : <b>Only select repositories</b> › choisissez le dépôt de la visite.</li>
-            <li>Permissions › Repository › <b>Contents : Read and write</b>.</li>
-            <li>Générez, copiez le jeton et collez-le ci-dessus.</li>
+            <li>Ayez un compte GitHub ayant accès au dépôt : l'administrateur vous ajoute comme collaboratrice ou collaborateur, puis vous acceptez l'invitation reçue par courriel.</li>
+            <li>Ouvrez <a href="https://github.com/settings/tokens/new?scopes=public_repo&amp;description=Visite%20360" target="_blank" rel="noopener">github.com › Settings › Developer settings › Tokens (classic)</a>.</li>
+            <li>Cochez <b>public_repo</b> (ou <b>repo</b> si le dépôt est privé) et choisissez une date d'expiration.</li>
+            <li>Générez, copiez le jeton (il commence par <code>ghp_</code>) et collez-le ci-dessus.</li>
           </ol>
-          <p class="hint">Le jeton ne donne accès qu'à ce dépôt. Il n'est envoyé qu'à GitHub.</p>
+          <p class="hint">Pourquoi un jeton « classique » ? GitHub refuse les jetons « fine-grained » d'une collaboratrice ou d'un collaborateur sur le dépôt personnel de quelqu'un d'autre. Le propriétaire du dépôt peut aussi utiliser un jeton fine-grained (Contents : Read and write). Le jeton n'est envoyé qu'à GitHub ; gardez-le pour vous.</p>
         </details>
       </div>
       <div class="panel" style="margin-top:16px" id="zip-box">

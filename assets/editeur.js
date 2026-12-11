@@ -457,11 +457,11 @@ function renderPublier() {
   for (const k of ['intro', 'photosDate', 'adresse', 'tel', 'web']) { const el = $('#site-' + k); if (el) el.value = S.site[k] ?? (k === 'photosDate' ? '' : CFP.infos[k]); }
   if (!$('#repo').value) $('#repo').value = store.get('v360-repo') || ghRepoDefault();
   if (!$('#token').value) { let t = store.get('v360-token') || ''; if (!t) try { t = sessionStorage.getItem('v360-token') || ''; } catch (_) {} $('#token').value = t; $('#remember').checked = !!store.get('v360-token'); }
-  const ps = pub(), nEx = S.photos.length - ps.length, pl = ps.filter(placed), ol = oList().filter(p => !p.demo), notOr = ol.filter(p => !isDone(p)), lonely = pl.filter(p => !nbrs(p).length);
+  const ps = pub(), nEx = S.photos.length - ps.length, pl = ps.filter(placed), ol = oList().filter(p => !p.demo), notOr = ol.filter(p => !isDone(p)), lonely = pl.filter(p => !nbrs(p).length), nLinks = tourJSON().links.length;
   const items = [
     [ps.length > 0, ps.length ? `${ps.length} photo(s) dans ${groups(ps).length} groupe(s)` : 'Aucune photo importée'],
     [pl.length === ps.length && ps.length > 0, `${pl.length} / ${ps.length} photo(s) placée(s) sur le plan`],
-    [S.links.length > 0, `${S.links.length} lien(s) entre les photos`],
+    [nLinks > 0, `${nLinks} lien(s) entre les photos`],
     [!notOr.length && ol.length > 0, notOr.length ? `${notOr.length} photo(s) pas encore orientée(s) : ${notOr.slice(0, 4).map(p => p.name).join(', ')}${notOr.length > 4 ? '…' : ''}` : 'Toutes les photos reliées sont orientées'],
     [!lonely.length, lonely.length ? `${lonely.length} photo(s) sans lien (on ne peut pas s’y rendre avec une flèche) : ${lonely.slice(0, 4).map(p => p.name).join(', ')}` : 'Chaque photo placée a au moins un lien'],
     [!groups(ps).some(([g]) => !gi(g).secteur), (() => { const m = groups(ps).filter(([g]) => !gi(g).secteur).map(([g]) => g); return m.length ? `Groupe(s) sans secteur de formation : ${m.join(', ')}` : 'Chaque groupe a son secteur de formation'; })()],
@@ -543,7 +543,7 @@ $('#publish').addEventListener('click', async e => {
     $('#log').innerHTML += `<div class="okmsg"><b>Publié !</b> La visite sera en ligne dans une à deux minutes :<br><a href="${esc(site)}" target="_blank" rel="noopener">${esc(site)}</a></div>`;
   } catch (err) {
     const s = err.status;
-    log(s === 401 ? 'Jeton refusé : il est invalide ou expiré.' : s === 403 || s === 404 ? 'Accès refusé : vérifiez le nom du dépôt et que le jeton a la permission « Contents : Read and write » sur ce dépôt.' : s === 409 ? 'Le dépôt est vide : il lui faut au moins un premier fichier.' : `Échec de la publication${err.message ? ' : ' + err.message : ''}.`, 1);
+    log(s === 401 ? 'Jeton refusé : il est invalide ou expiré.' : s === 403 || s === 404 ? 'Accès refusé : vérifiez le nom du dépôt, que l’invitation de collaboratrice ou collaborateur a été acceptée, et que le jeton peut écrire dans ce dépôt (voir « Obtenir un jeton »).' : s === 409 ? 'Le dépôt est vide : il lui faut au moins un premier fichier.' : `Échec de la publication${err.message ? ' : ' + err.message : ''}.`, 1);
   } finally { btn.disabled = false; }
 });
 
