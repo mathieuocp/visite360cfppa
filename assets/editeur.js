@@ -41,7 +41,7 @@ function saveMeta() {
   clearTimeout(saveT); $('#save').textContent = 'Enregistrement…';
   saveT = setTimeout(async () => {
     const info = {};
-    for (const p of S.photos) info[p.id] = { hm: p.hm || undefined, x: p.x, y: p.y, sector: p.sector, name: p.name, order: p.order, demo: p.demo || undefined, h: p.h ?? undefined, k: p.k ?? undefined };
+    for (const p of S.photos) info[p.id] = { ld: p.ld ?? undefined, hm: p.hm || undefined, x: p.x, y: p.y, sector: p.sector, name: p.name, order: p.order, demo: p.demo || undefined, h: p.h ?? undefined, k: p.k ?? undefined };
     try {
       await tx('meta', 'readwrite', s => s.put({ north: S.north, links: S.links, sketch: S.sketch, planA: S.planA, title: S.title, info, ginfo: S.ginfo, site: S.site }, 'state'));
       $('#save').textContent = db ? 'Enregistré sur cet ordinateur' : 'Non enregistré (stockage indisponible)';
@@ -351,7 +351,7 @@ function renderPlan() {
   const sp = P(S.sel);
   planHTML(planBox, S, S.planURL, { sel: S.sel, from: S.from });
   sizePlan();
-  drawCards();
+  drawCards(); drawEyes();
   const un = S.photos.filter(p => !placed(p));
   $('#plan-h').textContent = un.length ? `Photos à placer (${un.length})` : 'Toutes les photos sont sur le plan ✓';
   $('#plan-hint').textContent = !S.photos.length ? 'Importez d’abord des photos à l’étape Photos.' :
@@ -371,7 +371,7 @@ function renderPlan() {
   if (seuls.length && S.mode === 'link' && !S.from) { $('#mode-hint').textContent = `Les points encerclés de jaune n’ont aucun lien : ${seuls.map(p => `« ${p.name} »`).join(', ')}. Cliquez-en un, puis son voisin.`; return; }
   $('#mode-hint').textContent = S.mode === 'move'
     ? (sel ? `Cliquez sur le plan pour poser « ${sel.name} ». Glissez un point pour le déplacer.` :
-      S.big ? 'Glissez dans la grande miniature pour la tourner : elle doit montrer ce qui se trouve du côté de la flèche (la photo voisine). Cliquez-la pour la rapetisser.' : placed(sp) ? `Point « ${sp.name} » choisi : touche Suppr (Delete) pour le retirer, ou glissez-le pour le déplacer.` : un.length ? 'Choisissez une photo à gauche. Glissez un point pour le déplacer.' : 'Cliquez une miniature pour l’agrandir et la tourner. Maintenez et glissez pour la déplacer.')
+      S.big ? 'Les quatre yeux autour du point choisissent de quel côté la miniature regarde. Glissez dans la grande miniature pour la tourner jusqu’à voir ce qui est vraiment de ce côté (par exemple la photo voisine). Cliquez-la pour la rapetisser.' : placed(sp) ? `Point « ${sp.name} » choisi : touche Suppr (Delete) pour le retirer, ou glissez-le pour le déplacer.` : un.length ? 'Choisissez une photo à gauche. Glissez un point pour le déplacer.' : 'Cliquez une miniature pour l’agrandir et la tourner. Maintenez et glissez pour la déplacer.')
     : (S.from ? `Cliquez maintenant le point voisin de « ${P(S.from)?.name} ». (Deux points déjà reliés : le lien est retiré.)` : 'Cliquez un point, puis son voisin : le lien se crée. Glisser un point le déplace toujours.');
 }
 $('#plan-list').addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) { S.sel = c.dataset.id; S.mode = 'move'; S.from = null; renderPlan(); } });
@@ -475,9 +475,21 @@ const smallPano = p => p._pano || (p._pano = new Promise(async ok => {
     c.toBlob(b => ok(URL.createObjectURL(b)), 'image/jpeg', .8);
   } catch (_) { ok(p.thumbURL); }
 }));
-function cardDir(p) {                       // la flèche vise la première voisine placée, sinon le haut du plan
+function cardDir(p) {                       // la direction choisie avec les petits yeux ; sinon la première voisine, sinon le haut du plan
+  if (p.ld != null) return p.ld;
   const n = nbrsSorted(p).find(n => placed(n.q));
   return n ? bearing(p, n.q) : 0;
+}
+// les quatre yeux autour de la photo choisie : un clic fait regarder la miniature de ce côté du plan
+const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg>';
+const SIDES = [[0, 'en haut'], [Math.PI / 2, 'à droite'], [Math.PI, 'en bas'], [-Math.PI / 2, 'à gauche']];
+function drawEyes() {
+  const p = P(S.big || S.sel); if (!p || !placed(p) || S.mode === 'draw') return;
+  const bw = planBox.clientWidth, bh = planBox.clientHeight, R = 34, cur = cardDir(p);
+  planBox.insertAdjacentHTML('beforeend', SIDES.map(([a, t]) => {
+    const x = p.x * bw + Math.sin(a) * R, y = p.y * bh - Math.cos(a) * R, on = Math.abs(wrapA(cur - a)) < .05;
+    return `<button class="eye${on ? ' on' : ''}" data-a="${a}" style="left:${x}px;top:${y}px" title="Regarder ${t}" aria-label="Regarder ${t}">${EYE}</button>`;
+  }).join(''));
 }
 const cardLon = p => p.h != null ? wrapA(cardDir(p) - p.h) : (p.look || 0);
 function paintCard(p) {
@@ -510,6 +522,12 @@ function drawCards() {
 }
 let turn = null;
 planBox.addEventListener('pointerdown', e => {
+  const eb = e.target.closest('.eye'); if (!eb) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  const p = P(S.big || S.sel); if (!p) return;
+  p.ld = +eb.dataset.a; S.big = p.id; S.sel = p.id; saveMeta(); renderPlan();
+}, true);
+planBox.addEventListener('pointerdown', e => {
   const z = e.target.closest('.pcard .zz button');
   if (z) { e.stopImmediatePropagation(); const p = P(z.closest('.pcard').dataset.id); p.k = Math.max(1.5, Math.min(7, (p.k || 3) * (z.dataset.z > 0 ? 1.25 : .8))); paintCard(p); saveMeta(); return; }
   const mv = S.mode !== 'draw' && e.target.closest('.pcard.big .mv'); if (!mv) return;   // seule la grande se tourne
@@ -537,10 +555,11 @@ planBox.addEventListener('wheel', e => {
 let pdrag = null, pan = null;
 /* ---------- taille et zoom du plan ---------- */
 function sizePlan() {
-  const sc = $('#plan-scroll'), aw = $('#plan-stage').parentElement.clientWidth || 800;
-  const ah = Math.max(300, innerHeight - (sc.getBoundingClientRect().top + scrollY) - 14);   // le plan tient dans l'écran
-  sc.style.maxHeight = ah + 'px';
+  // le cadre a une taille fixe (le plus grand possible dans l'écran) ; le zoom change seulement la densité du quadrillé
+  const sc = $('#plan-scroll'), aw = $('#plan-col').clientWidth || 800;
+  const ah = Math.max(420, innerHeight - (sc.getBoundingClientRect().top + scrollY) - 12);
   const base = Math.min(aw, ah * S.planA);
+  sc.style.width = $('#plan-stage').style.width = Math.round(base) + 'px'; sc.style.height = Math.round(base / S.planA) + 'px';
   planBox.style.width = Math.round(base * S.pz) + 'px';
   if (!S.planURL) planBox.style.backgroundSize = `${GRID * S.pz}px ${GRID * S.pz}px`;
   $('#pz-fit').textContent = Math.round(S.pz * 100) + ' %';
@@ -603,6 +622,7 @@ planBox.addEventListener('pointermove', e => {
   if (!pdrag.moved) return;                                   // glisser déplace le point, dans les deux modes
   if (!pdrag.snapped) { snap(); pdrag.snapped = true; }
   const r = planBox.getBoundingClientRect(), p = P(pdrag.id);
+  planBox.querySelectorAll('.eye').forEach(x => x.remove());
   p.x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); p.y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
   const dot = planBox.querySelector(`.dot[data-id="${pdrag.id}"]`); if (dot) { dot.style.left = p.x * 100 + '%'; dot.style.top = p.y * 100 + '%'; }
   for (const q of [p, ...nbrs(p).map(n => n.q)]) placeCard(q);
@@ -1023,7 +1043,7 @@ addEventListener('hashchange', () => go(location.hash.slice(1)));
     const [recs, meta, plan] = await Promise.all([tx('photos', 'readonly', s => s.getAll()), tx('meta', 'readonly', s => s.get('state')), tx('meta', 'readonly', s => s.get('plan'))]);
     const info = meta?.info || {};
     S.photos = (recs || []).sort(byName).map((r, i) => ({ ...r, thumbURL: URL.createObjectURL(r.thumb),
-      x: info[r.id]?.x ?? null, y: info[r.id]?.y ?? null, h: info[r.id]?.h ?? null, k: info[r.id]?.k ?? null, hm: !!info[r.id]?.hm, head: r.head ?? null, sector: info[r.id]?.sector || sectorOf(r.name),
+      x: info[r.id]?.x ?? null, y: info[r.id]?.y ?? null, h: info[r.id]?.h ?? null, k: info[r.id]?.k ?? null, hm: !!info[r.id]?.hm, ld: info[r.id]?.ld ?? null, head: r.head ?? null, sector: info[r.id]?.sector || sectorOf(r.name),
       name: info[r.id]?.name || r.name, order: info[r.id]?.order ?? i, demo: !!(r.demo || info[r.id]?.demo) }));
     sortPhotos(); renumber();
     S.sketch = meta?.sketch || []; S.north = meta?.north || 0;

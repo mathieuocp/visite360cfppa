@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Éditeur pour assembler une visite virtuelle à partir de photos 360. Un guide pas à pas fait clignoter l'action à faire dans chaque étape : importer et classer les photos par groupe, les placer sur un plan, cliquer une fois dans chaque photo pour l'orienter, prévisualiser, puis publier sur le site web.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Encode+Sans+Condensed:wght@600;700;800&family=Encode+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/theme.css?v=17">
+<link rel="stylesheet" href="assets/theme.css?v=18">
 <style>
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:8px max(3vw,14px);background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
 .steps{display:flex;flex-wrap:wrap;gap:4px}
@@ -34,16 +34,23 @@
 #plan.drawing{cursor:crosshair}
 #v-plan .cols{grid-template-columns:230px minmax(0,1fr)}
 #v-plan .plist{grid-template-columns:1fr 1fr}
-.ptools{justify-content:space-between}.ptools .seg{display:flex;gap:6px;flex-wrap:wrap}.zoom{display:flex;gap:2px}.zoom .btn{min-width:38px}
-#plan-stage{position:relative;width:fit-content;max-width:100%}
-#plan-scroll{overflow:auto;border-radius:10px}
+#v-plan #plan-list{max-height:40vh}
+.ptools{display:flex;flex-direction:column;gap:10px;margin-bottom:12px;padding:12px}
+.ptools .seg{display:flex;flex-direction:column;gap:6px}.ptools .seg .btn{justify-content:flex-start;width:100%}
+.zoom{display:flex;gap:4px}.zoom .btn{flex:1}.zoom #pz-fit{flex:1.6}
+.ptools .more{display:flex;flex-direction:column;gap:5px}.ptools .more .btn{width:100%;justify-content:flex-start}
+#v-plan .mhint{margin-top:0;height:3.1em;overflow:hidden;line-height:1.55}
+.eye{position:absolute;z-index:7;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:2px solid var(--paper);background:var(--blue);color:#fff;cursor:pointer;padding:0;box-shadow:0 1px 5px rgb(0 0 0/.4);display:grid;place-items:center}
+.eye svg{width:18px;height:18px}.eye.on{background:var(--acc)}.eye:hover{transform:scale(1.15)}
+#plan-stage{position:relative}
+#plan-scroll{overflow:auto;border-radius:10px;border:1px solid var(--line);background:var(--paper)}
+#plan-scroll .planbox{border:0;border-radius:0}
 #plan-scroll .planbox{width:auto;max-width:none}
 #north{position:absolute;top:10px;right:18px;width:64px;height:64px;z-index:8;cursor:grab;touch-action:none;filter:drop-shadow(0 2px 4px rgb(0 0 0/.35))}
 #north svg{width:100%;height:100%;overflow:visible}#north circle{fill:var(--paper);stroke:var(--line);stroke-width:2}
 #north path{fill:#9aa1a6}#north path.n{fill:var(--acc)}#north text{font:800 11px sans-serif;text-anchor:middle;fill:var(--ink);dominant-baseline:middle}
 #north:active{cursor:grabbing}
 @media(max-width:860px){#v-plan .cols{grid-template-columns:minmax(0,1fr)}}
-#v-plan #plan-list{max-height:calc(100vh - 260px)}
 .pcard{position:absolute;z-index:3;width:128px;background:var(--paper);border:2px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 3px 10px rgb(0 0 0/.25)}
 .pcard.sel{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc),0 3px 10px rgb(0 0 0/.3);z-index:4}
 .pcard.big{width:320px;z-index:6}
@@ -253,7 +260,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   </nav>
   <span class="save" id="save"></span>
   <!-- VERSION : à changer à chaque mise à jour de l'éditeur (à retirer à la fin du projet) -->
-  <span class="ver" title="Version de l’éditeur, pour suivre son évolution">Version 17 · 11 déc., 16 h 57</span>
+  <span class="ver" title="Version de l’éditeur (11 décembre 2026)">Version 18</span>
   <button class="btn sm" id="help" title="Afficher l’aide de cette étape">? Aide</button>
 </header>
 
@@ -295,6 +302,21 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   <p class="lead slim"><b>Étape 2 — Plan.</b> Dessinez le lieu si vous voulez, ① placez chaque photo là où elle a été prise, puis ② reliez les voisines.</p>
   <div class="cols">
     <div class="sticky">
+      <div class="panel ptools">
+        <div class="seg">
+          <button class="btn" id="m-draw" title="Facultatif : dessiner les murs et passages sur le quadrillé">✎ Dessiner le lieu</button>
+          <button class="btn" id="m-move"><i class="n">1</i> Placer</button>
+          <button class="btn" id="m-link"><i class="n">2</i> Relier</button>
+        </div>
+        <div class="zoom" title="Zoom du plan : le cadre garde sa taille, le quadrillé se resserre ou s’élargit"><button class="btn sm" id="pz-out" aria-label="Dézoomer le plan">−</button><button class="btn sm" id="pz-fit" title="Voir tout le plan">100 %</button><button class="btn sm" id="pz-in" aria-label="Zoomer le plan">+</button></div>
+        <div class="more">
+          <button class="btn sm" id="undo" disabled title="Ctrl+Z">↶ Annuler</button>
+          <button class="btn sm" id="chain" title="Relie d’un coup les photos de chaque groupe, dans l’ordre de leurs noms : 01 avec 02, 02 avec 03, et ainsi de suite. Pratique quand on a pris les photos en marchant.">Relier automatiquement</button>
+          <label class="btn sm" id="planfile-btn">Image du plan<input type="file" id="planfile" accept="image/*" hidden></label>
+          <button class="btn sm danger" id="sk-clear" hidden>Effacer le dessin</button>
+          <button class="btn sm danger" id="replan">Tout recommencer</button>
+        </div>
+      </div>
       <div class="panel" id="plan-panel">
         <h3 id="plan-h">Photos à placer</h3>
         <p class="hint" id="plan-hint"></p>
@@ -303,21 +325,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
           <button class="demo-btn" data-demo="formes">En L ou en carré ?</button></div>
       </div>
     </div>
-    <div>
-      <div class="tools ptools" style="margin-top:0">
-        <span class="seg">
-        <button class="btn" id="m-draw" title="Facultatif : dessiner les murs et passages sur le quadrillé">✎ Dessiner le lieu</button>
-        <button class="btn" id="m-move"><i class="n">1</i> Placer</button>
-        <button class="btn" id="m-link"><i class="n">2</i> Relier</button></span>
-        <span class="zoom"><button class="btn sm" id="pz-out" aria-label="Dézoomer le plan">−</button><button class="btn sm" id="pz-fit" title="Revenir à la taille de l’écran">100 %</button><button class="btn sm" id="pz-in" aria-label="Zoomer le plan">+</button></span>
-      </div>
-      <div class="tools" style="margin-top:6px">
-        <button class="btn sm" id="chain" title="Relie d’un coup les photos de chaque groupe, dans l’ordre de leurs noms : 01 avec 02, 02 avec 03, et ainsi de suite. Pratique quand on a pris les photos en marchant.">Relier automatiquement (ordre des noms)</button>
-        <button class="btn sm" id="undo" disabled title="Ctrl+Z">↶ Annuler</button>
-        <button class="btn sm danger" id="replan">Tout recommencer</button>
-        <button class="btn sm danger" id="sk-clear" hidden>Effacer le dessin</button>
-        <label class="btn sm" id="planfile-btn">Image du plan<input type="file" id="planfile" accept="image/*" hidden></label>
-      </div>
+    <div id="plan-col">
       <p class="mhint" id="mode-hint"></p>
       <div id="plan-stage">
         <div id="plan-scroll"><div class="planbox" id="plan" tabindex="0" aria-label="Plan"></div></div>
@@ -424,9 +432,9 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   <button class="coff" id="coach-off">Je n’ai plus besoin d’aide pour cette étape</button>
 </div>
 
-<script src="assets/catalogue.js?v=17"></script>
-<script src="assets/v360.js?v=17"></script>
-<script src="assets/demos.js?v=17"></script>
-<script src="assets/editeur.js?v=17"></script>
+<script src="assets/catalogue.js?v=18"></script>
+<script src="assets/v360.js?v=18"></script>
+<script src="assets/demos.js?v=18"></script>
+<script src="assets/editeur.js?v=18"></script>
 </body>
 </html>
