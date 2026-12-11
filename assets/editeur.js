@@ -307,7 +307,28 @@ $('#wipe').addEventListener('click', async e => {
 });
 
 /* ---------- étape Plan ---------- */
+/* 1. Placer : choisir une vignette (ou la glisser) puis cliquer sur le plan ; la vignette quitte la liste.
+   2. Relier : cliquer deux points voisins. Un point se glisse dans les deux modes.
+   Suppr retire le point choisi ; Annuler (Ctrl+Z) défait la dernière modification. */
 const planBox = $('#plan');
+const undoStack = [];
+function snap() {                     // mémorise l'état avant une modification
+  undoStack.push({ pos: S.photos.map(p => [p.id, p.x, p.y]), links: S.links.map(l => ({ ...l })) });
+  if (undoStack.length > 60) undoStack.shift();
+}
+function undo() {
+  const u = undoStack.pop(); if (!u) return;
+  for (const [id, x, y] of u.pos) { const p = P(id); if (p) { p.x = x; p.y = y; } }
+  S.links = u.links.filter(l => P(l.a) && P(l.b)); S.from = null;
+  saveMeta(); renderPlan(); renderNav();
+}
+function unplace(id) {
+  const p = P(id); if (!placed(p)) return;
+  snap(); p.x = p.y = null; S.links = S.links.filter(l => l.a !== id && l.b !== id);
+  if (S.from === id) S.from = null;
+  saveMeta(); renderPlan(); renderNav();
+}
+const nextUnplaced = p => S.photos.find(q => !placed(q) && q.sector === p?.sector) || S.photos.find(q => !placed(q));
 function renderPlan() {
   coachSoon();
   V.mount($('#slot-plan')); V.st.onPick = null; V.st.onSpot = null; V.setSpots([]);
@@ -315,20 +336,54 @@ function renderPlan() {
   const o = sp ? offset(sp) : null;
   V.st.onView = o != null ? (y => setCone(planBox, y + o)) : null;
   planHTML(planBox, S, S.planURL, { sel: S.sel, from: S.from, cone: o != null ? V.st.yaw + o : null });
-  const unplaced = S.photos.filter(p => !placed(p)).length;
+  const un = S.photos.filter(p => !placed(p));
+  $('#plan-h').textContent = un.length ? `Photos à placer (${un.length})` : 'Toutes les photos sont sur le plan ✓';
   $('#plan-hint').textContent = !S.photos.length ? 'Importez d’abord des photos à l’étape Photos.' :
-    unplaced ? `${unplaced} photo(s) pas encore sur le plan. Choisissez-en une, reconnaissez l’endroit dans la photo, puis cliquez sur le plan.` : 'Toutes les photos sont sur le plan. Reliez maintenant les voisines.';
-  $('#plan-list').innerHTML = groups(S.photos).map(([g, ps]) => `<p class="sech">${esc(g)}</p><div class="chips">${ps.map(p => `<button class="chip${p.id === S.sel ? ' sel' : ''}${placed(p) ? ' placed done' : ''}" data-id="${p.id}">${esc(p.name)}</button>`).join('')}</div>`).join('');
+    un.length ? 'Choisissez une photo, regardez-la en dessous, puis cliquez sur le plan là où elle a été prise. Vous pouvez aussi la glisser sur le plan.' :
+    'Cliquez un point du plan pour revoir sa photo en dessous.';
+  $('#plan-list').innerHTML = un.length ? `<div class="plist">${un.map(p => `<button class="pth${p.id === S.sel ? ' sel' : ''}" draggable="true" data-id="${p.id}" title="${esc(p.sector)}"><img src="${p.thumbURL}" alt=""><span>${esc(p.name)}</span></button>`).join('')}</div>` : '';
   $('#m-move').classList.toggle('on', S.mode === 'move'); $('#m-link').classList.toggle('on', S.mode === 'link');
+  $('#undo').disabled = !undoStack.length;
+  $('#unplace').disabled = !placed(sp);
+  const sel = sp && !placed(sp) ? sp : null;
   $('#mode-hint').textContent = S.mode === 'move'
-    ? 'Cliquez sur le plan pour y poser la photo choisie. Glissez un point pour le déplacer. Cliquez un point pour revoir sa photo.'
-    : (S.from ? `Cliquez maintenant la photo voisine de « ${P(S.from)?.name} ». (Cliquer deux points déjà reliés retire le lien.)` : 'Cliquez une photo, puis sa voisine : le lien se crée. Cliquez ailleurs pour annuler.');
+    ? (sel ? `Cliquez sur le plan pour poser « ${sel.name} ». Glissez un point pour le déplacer.` : un.length ? 'Choisissez une photo à gauche. Glissez un point pour le déplacer.' : 'Glissez un point pour le déplacer. Quand tout est en place : 2 Relier.')
+    : (S.from ? `Cliquez maintenant le point voisin de « ${P(S.from)?.name} ». (Deux points déjà reliés : le lien est retiré.)` : 'Cliquez un point, puis son voisin : le lien se crée. Glisser un point le déplace toujours.');
 }
-$('#plan-list').addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) { S.sel = c.dataset.id; renderPlan(); } });
+$('#plan-list').addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) { S.sel = c.dataset.id; S.mode = 'move'; S.from = null; renderPlan(); } });
+// glisser une vignette sur le plan
+$('#plan-list').addEventListener('dragstart', e => { const c = e.target.closest('[data-id]'); if (!c) return; e.dataTransfer.setData('text/v360-photo', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; });
+planBox.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('text/v360-photo')) { e.preventDefault(); planBox.classList.add('dropok'); } });
+planBox.addEventListener('dragleave', () => planBox.classList.remove('dropok'));
+planBox.addEventListener('drop', e => {
+  planBox.classList.remove('dropok');
+  const p = P(e.dataTransfer.getData('text/v360-photo')); if (!p) return; e.preventDefault();
+  const r = planBox.getBoundingClientRect(); snap();
+  p.x = (e.clientX - r.left) / r.width; p.y = (e.clientY - r.top) / r.height;
+  S.sel = (nextUnplaced(p) || p).id; S.mode = 'move'; saveMeta(); renderPlan(); renderNav();
+});
 $('#m-move').addEventListener('click', () => { S.mode = 'move'; S.from = null; renderPlan(); });
-$('#m-link').addEventListener('click', () => { S.mode = 'link'; S.from = null; renderPlan(); });
-$('#unplace').addEventListener('click', () => { const p = P(S.sel); if (!p) return; p.x = p.y = null; saveMeta(); renderPlan(); renderNav(); });
+$('#m-link').addEventListener('click', () => { S.mode = 'link'; S.from = null; if (!placed(P(S.sel))) S.sel = S.photos.find(placed)?.id || S.sel; renderPlan(); });
+$('#unplace').addEventListener('click', () => unplace(S.sel));
+$('#undo').addEventListener('click', undo);
+let armRe = 0;
+$('#replan').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = 'Confirmer : retirer tous les points ?';
+    clearTimeout(armRe); armRe = setTimeout(() => { b.classList.remove('arm'); b.textContent = 'Tout recommencer'; }, 4000); return; }
+  b.classList.remove('arm'); b.textContent = 'Tout recommencer';
+  snap(); S.photos.forEach(p => { p.x = p.y = null; }); S.links = []; S.from = null; S.mode = 'move'; S.sel = S.photos[0]?.id || null;
+  saveMeta(); renderPlan(); renderNav();
+});
+// Suppr / Retour arrière : retirer le point choisi ; Ctrl+Z : annuler
+addEventListener('keydown', e => {
+  if (S.view !== 'plan' || e.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && placed(P(S.sel))) { e.preventDefault(); unplace(S.sel); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+  else if (e.key === 'Escape' && S.from) { S.from = null; renderPlan(); }
+});
 $('#chain').addEventListener('click', () => {
+  snap();
   for (const [, ps] of groups(S.photos.filter(placed))) for (let i = 1; i < ps.length; i++) {
     const a = ps[i - 1].id, b = ps[i].id;
     if (!S.links.some(l => (l.a === a && l.b === b) || (l.a === b && l.b === a))) S.links.push({ a, b, ya: null, yb: null });
@@ -346,6 +401,7 @@ $('#planfile').addEventListener('change', async e => {
 });
 function toggleLink(a, b) {
   if (a === b) return;
+  snap();
   const i = S.links.findIndex(l => (l.a === a && l.b === b) || (l.a === b && l.b === a));
   if (i >= 0) S.links.splice(i, 1); else S.links.push({ a, b, ya: null, yb: null });
   saveMeta();
@@ -353,26 +409,30 @@ function toggleLink(a, b) {
 let pdrag = null;
 planBox.addEventListener('pointerdown', e => {
   const r = planBox.getBoundingClientRect(), d = e.target.closest('.dot');
-  if (d) { pdrag = { id: d.dataset.id, el: d, sx: e.clientX, sy: e.clientY, moved: false }; planBox.setPointerCapture(e.pointerId); return; }
+  planBox.focus({ preventScroll: true });
+  if (d) { pdrag = { id: d.dataset.id, el: d, sx: e.clientX, sy: e.clientY, moved: false, snapped: false }; planBox.setPointerCapture(e.pointerId); return; }
   if (S.mode === 'link') { S.from = null; renderPlan(); return; }
-  const p = P(S.sel); if (!p) return;
+  const p = P(S.sel); if (!p || placed(p)) return;          // un point déjà placé se déplace en le glissant
+  snap();
   p.x = (e.clientX - r.left) / r.width; p.y = (e.clientY - r.top) / r.height; saveMeta();
-  const next = S.photos.find(q => !placed(q) && q.sector === p.sector) || S.photos.find(q => !placed(q));
-  if (next) S.sel = next.id;
+  const next = nextUnplaced(p);
+  S.sel = next ? next.id : p.id;
   renderPlan(); renderNav();
 });
 planBox.addEventListener('pointermove', e => {
   if (!pdrag) return;
-  if (Math.hypot(e.clientX - pdrag.sx, e.clientY - pdrag.sy) > 4) pdrag.moved = true;
-  if (!pdrag.moved || S.mode !== 'move') return;
+  if (Math.hypot(e.clientX - pdrag.sx, e.clientY - pdrag.sy) > 5) pdrag.moved = true;
+  if (!pdrag.moved) return;                                   // glisser déplace le point, dans les deux modes
+  if (!pdrag.snapped) { snap(); pdrag.snapped = true; }
   const r = planBox.getBoundingClientRect(), p = P(pdrag.id);
   p.x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); p.y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
   pdrag.el.style.left = p.x * 100 + '%'; pdrag.el.style.top = p.y * 100 + '%';
+  const c = planBox.querySelector('.cone'); if (c && pdrag.id === S.sel) { c.style.left = p.x * 100 + '%'; c.style.top = p.y * 100 + '%'; }
   planBox.querySelector('svg').innerHTML = S.links.map(l => { const a = P(l.a), b = P(l.b); return placed(a) && placed(b) ? `<line x1="${a.x * 100}" y1="${a.y * 100}" x2="${b.x * 100}" y2="${b.y * 100}" vector-effect="non-scaling-stroke"/>` : ''; }).join('');
 });
 planBox.addEventListener('pointerup', () => {
   if (!pdrag) return; const { id, moved } = pdrag; pdrag = null;
-  if (moved && S.mode === 'move') { saveMeta(); renderPlan(); return; }
+  if (moved) { S.sel = id; saveMeta(); renderPlan(); return; }
   if (S.mode === 'link') { if (!S.from) S.from = id; else { toggleLink(S.from, id); S.from = null; } }
   S.sel = id; renderPlan(); renderNav();
 });
