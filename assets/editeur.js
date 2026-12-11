@@ -339,8 +339,14 @@ function unplace(id) {
   const p = P(id); if (!placed(p)) return;
   snap();
   const lost = S.links.filter(l => l.a === id || l.b === id).map(l => P(l.a === id ? l.b : l.a)?.name).filter(Boolean);
+  const nb = S.links.filter(l => l.a === id || l.b === id).map(l => l.a === id ? l.b : l.a);
   p.x = p.y = null; S.links = S.links.filter(l => l.a !== id && l.b !== id);
-  S.flash = `« ${p.name} » est retiré du plan` + (lost.length ? `, avec ses liens vers ${lost.map(n => `« ${n} »`).join(', ')}.` : '.') + ' Le bouton Annuler le remet.';
+  // point au milieu d'une chaîne : ses deux voisins sont reliés ensemble, la chaîne reste entière
+  let joined = '';
+  if (nb.length === 2 && !S.links.some(l => (l.a === nb[0] && l.b === nb[1]) || (l.a === nb[1] && l.b === nb[0]))) {
+    S.links.push({ a: nb[0], b: nb[1], ya: null, yb: null }); joined = ` « ${P(nb[0]).name} » et « ${P(nb[1]).name} » sont maintenant reliés.`;
+  }
+  S.flash = `« ${p.name} » est retiré du plan` + (lost.length ? `, avec ses liens vers ${lost.map(n => `« ${n} »`).join(', ')}.` : '.') + joined + ' Le bouton Annuler remet tout.';
   if (S.from === id) S.from = null;
   saveMeta(); renderPlan(); renderNav();
 }
@@ -351,7 +357,7 @@ function renderPlan() {
   const sp = P(S.sel);
   sizePlan();
   planHTML(planBox, S, S.planURL, { sel: S.sel, from: S.from });
-  drawCards(); drawEyes();
+  drawHits(); drawCards(); drawEyes();
   const un = S.photos.filter(p => !placed(p));
   $('#plan-h').textContent = un.length ? `Photos à placer (${un.length})` : 'Toutes les photos sont sur le plan ✓';
   $('#plan-hint').textContent = !S.photos.length ? 'Importez d’abord des photos à l’étape Photos.' :
@@ -367,6 +373,7 @@ function renderPlan() {
   const seuls = S.links.length ? S.photos.filter(p => placed(p) && !S.links.some(l => l.a === p.id || l.b === p.id)) : [];
   seuls.forEach(p => planBox.querySelector(`.dot[data-id="${p.id}"]`)?.classList.add('seul'));
   if (S.flash) { $('#mode-hint').textContent = S.flash; S.flash = ''; return; }
+  if (S.selLink) { const [a, b] = S.selLink.split('|'); $('#mode-hint').textContent = `Lien choisi entre « ${P(a)?.name} » et « ${P(b)?.name} » : appuyez sur la touche Suppr (Delete) pour l’effacer.`; return; }
   if (S.mode === 'draw') { $('#mode-hint').textContent = S.draft ? 'Cliquez le coin suivant. Double-clic, Entrée ou un clic sur le dernier point : le trait est fini.' : 'Dessinez le lieu sur le quadrillé : cliquez un coin, puis le suivant, puis le suivant (murs, passage, escalier). Double-clic pour finir un trait.'; return; }
   if (seuls.length && S.mode === 'link' && !S.from) { $('#mode-hint').textContent = `Les points encerclés de jaune n’ont aucun lien : ${seuls.map(p => `« ${p.name} »`).join(', ')}. Cliquez-en un, puis son voisin.`; return; }
   $('#mode-hint').textContent = S.mode === 'move'
@@ -408,7 +415,8 @@ $('#replan').addEventListener('click', e => {
 // Suppr / Retour arrière : retirer le point choisi ; Ctrl+Z : annuler
 addEventListener('keydown', e => {
   if (S.view !== 'plan' || e.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
-  if ((e.key === 'Delete' || e.key === 'Backspace') && placed(P(S.sel))) { e.preventDefault(); unplace(S.sel); }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && S.selLink) { e.preventDefault(); delLink(S.selLink); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && placed(P(S.sel))) { e.preventDefault(); unplace(S.sel); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
   else if (e.key === 'Escape' && S.from) { S.from = null; renderPlan(); }
   else if ((e.key === 'Enter' || e.key === 'Escape') && S.draft) { e.preventDefault(); endDraft(); renderPlan(); }
@@ -479,6 +487,21 @@ function cardDir(p) {                       // la direction choisie avec les pet
   if (p.ld != null) return p.ld;
   const n = nbrsSorted(p).find(n => placed(n.q));
   return n ? bearing(p, n.q) : 0;
+}
+// liens cliquables : un clic choisit le lien, la touche Suppr l'efface
+const linkKey = l => l.a + '|' + l.b;
+function drawHits() {
+  if (S.selLink && !S.links.some(l => linkKey(l) === S.selLink)) S.selLink = null;
+  planBox.insertAdjacentHTML('beforeend', `<svg class="hits" viewBox="0 0 100 100" preserveAspectRatio="none">${S.links.map(l => {
+    const a = P(l.a), b = P(l.b); if (!placed(a) || !placed(b)) return '';
+    return `<line data-k="${linkKey(l)}" class="${linkKey(l) === S.selLink ? 'on' : ''}" x1="${a.x * 100}" y1="${a.y * 100}" x2="${b.x * 100}" y2="${b.y * 100}" vector-effect="non-scaling-stroke"><title>Lien ${esc(a.name)} – ${esc(b.name)} : cliquez pour le choisir</title></line>`;
+  }).join('')}</svg>`);
+}
+function delLink(k) {
+  const i = S.links.findIndex(l => linkKey(l) === k); if (i < 0) return;
+  snap(); const l = S.links.splice(i, 1)[0]; S.selLink = null;
+  S.flash = `Le lien entre « ${P(l.a).name} » et « ${P(l.b).name} » est effacé. Le bouton Annuler le remet.`;
+  saveMeta(); renderPlan(); renderNav();
 }
 // les quatre yeux autour de la photo choisie : un clic fait regarder la miniature de ce côté du plan
 const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg>';
@@ -606,6 +629,10 @@ planBox.addEventListener('pointerdown', e => {
   planBox.focus({ preventScroll: true });
   if (S.mode === 'draw') { drawClick(e); return; }
   if (e.target.closest('.pcard.big .mv')) return;           // tourner la grande miniature : géré plus haut
+  const hit = e.target.closest('.hits line');
+  if (hit) { S.selLink = hit.dataset.k; S.big = null; S.from = null; renderPlan(); return; }
+  if (S.selLink && !d) { S.selLink = null; renderPlan(); return; }
+  if (d) S.selLink = null;
   if (d) { pdrag = { id: d.dataset.id, el: d, card: d.classList.contains('pcard'), sx: e.clientX, sy: e.clientY, moved: false, snapped: false }; planBox.setPointerCapture(e.pointerId); return; }
   const sc = $('#plan-scroll');                              // glisser dans le vide : on promène le plan
   pan = { sx: e.clientX, sy: e.clientY, l: sc.scrollLeft, t: sc.scrollTop, moved: false }; planBox.setPointerCapture(e.pointerId);
@@ -632,7 +659,7 @@ planBox.addEventListener('pointermove', e => {
   if (!pdrag.moved) return;                                   // glisser déplace le point, dans les deux modes
   if (!pdrag.snapped) { snap(); pdrag.snapped = true; }
   const r = planBox.getBoundingClientRect(), p = P(pdrag.id);
-  planBox.querySelectorAll('.eye').forEach(x => x.remove());
+  planBox.querySelectorAll('.eye, .hits').forEach(x => x.remove());
   p.x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); p.y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
   const dot = planBox.querySelector(`.dot[data-id="${pdrag.id}"]`); if (dot) { dot.style.left = p.x * 100 + '%'; dot.style.top = p.y * 100 + '%'; }
   for (const q of [p, ...nbrs(p).map(n => n.q)]) placeCard(q);

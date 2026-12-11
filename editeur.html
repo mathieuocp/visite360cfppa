@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Éditeur pour assembler une visite virtuelle à partir de photos 360. Un guide pas à pas fait clignoter l'action à faire dans chaque étape : importer et classer les photos par groupe, les placer sur un plan, cliquer une fois dans chaque photo pour l'orienter, prévisualiser, puis publier sur le site web.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Encode+Sans+Condensed:wght@600;700;800&family=Encode+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/theme.css?v=19">
+<link rel="stylesheet" href="assets/theme.css?v=20">
 <style>
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:8px max(3vw,14px);background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
 .steps{display:flex;flex-wrap:wrap;gap:4px}
@@ -41,6 +41,8 @@
 .ptools .more{display:flex;flex-direction:column;gap:5px}.ptools .more .btn{width:100%;justify-content:flex-start}
 #v-plan .mhint{margin-top:0;height:3.1em;overflow:hidden;line-height:1.55}
 .eye{position:absolute;z-index:7;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:2px solid var(--paper);background:var(--blue);color:#fff;cursor:pointer;padding:0;box-shadow:0 1px 5px rgb(0 0 0/.4);display:grid;place-items:center}
+#plan svg.hits{z-index:1}#plan .hits line{stroke:transparent;stroke-width:18;stroke-dasharray:none;pointer-events:stroke;cursor:pointer}
+#plan .hits line:hover{stroke:rgb(215 25 32/.25)}#plan .hits line.on{stroke:rgb(215 25 32/.55)}
 .eye svg{width:18px;height:18px}.eye.on{background:var(--acc)}.eye:hover{transform:scale(1.15)}
 #plan-stage{position:relative}
 #plan-scroll{overflow:auto;border-radius:10px;border:1px solid var(--line);background:var(--paper)}
@@ -260,7 +262,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   </nav>
   <span class="save" id="save"></span>
   <!-- VERSION : à changer à chaque mise à jour de l'éditeur (à retirer à la fin du projet) -->
-  <span class="ver" title="Version de l’éditeur (11 décembre 2026)">Version 19</span>
+  <span class="ver" title="Version de l’éditeur (11 décembre 2026)">Version 20</span>
   <button class="btn sm" id="help" title="Afficher l’aide de cette étape">? Aide</button>
 </header>
 
@@ -432,9 +434,9 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   <button class="coff" id="coach-off">Je n’ai plus besoin d’aide pour cette étape</button>
 </div>
 
-<script src="assets/catalogue.js?v=19"></script>
-<script src="assets/v360.js?v=19"></script>
-<script src="assets/demos.js?v=19"></script>
-<script src="assets/editeur.js?v=19"></script>
+<script src="assets/catalogue.js?v=20"></script>
+<script src="assets/v360.js?v=20"></script>
+<script src="assets/demos.js?v=20"></script>
+<script src="assets/editeur.js?v=20"></script>
 </body>
 </html>
