@@ -324,7 +324,10 @@ function undo() {
 }
 function unplace(id) {
   const p = P(id); if (!placed(p)) return;
-  snap(); p.x = p.y = null; S.links = S.links.filter(l => l.a !== id && l.b !== id);
+  snap();
+  const lost = S.links.filter(l => l.a === id || l.b === id).map(l => P(l.a === id ? l.b : l.a)?.name).filter(Boolean);
+  p.x = p.y = null; S.links = S.links.filter(l => l.a !== id && l.b !== id);
+  S.flash = `« ${p.name} » est retiré du plan` + (lost.length ? `, avec ses liens vers ${lost.map(n => `« ${n} »`).join(', ')}.` : '.') + ' Le bouton Annuler le remet.';
   if (S.from === id) S.from = null;
   saveMeta(); renderPlan(); renderNav();
 }
@@ -346,6 +349,11 @@ function renderPlan() {
   $('#undo').disabled = !undoStack.length;
   $('#unplace').disabled = !placed(sp);
   const sel = sp && !placed(sp) ? sp : null;
+  // points sans aucun lien : encerclés de jaune (on ne pourra pas s'y rendre par une flèche)
+  const seuls = S.links.length ? S.photos.filter(p => placed(p) && !S.links.some(l => l.a === p.id || l.b === p.id)) : [];
+  seuls.forEach(p => planBox.querySelector(`.dot[data-id="${p.id}"]`)?.classList.add('seul'));
+  if (S.flash) { $('#mode-hint').textContent = S.flash; S.flash = ''; return; }
+  if (seuls.length && S.mode === 'link' && !S.from) { $('#mode-hint').textContent = `Les points encerclés de jaune n’ont aucun lien : ${seuls.map(p => `« ${p.name} »`).join(', ')}. Cliquez-en un, puis son voisin.`; return; }
   $('#mode-hint').textContent = S.mode === 'move'
     ? (sel ? `Cliquez sur le plan pour poser « ${sel.name} ». Glissez un point pour le déplacer.` :
       placed(sp) ? `Point « ${sp.name} » choisi : touche Suppr (Delete) pour le retirer, ou glissez-le pour le déplacer.` : un.length ? 'Choisissez une photo à gauche. Glissez un point pour le déplacer.' : 'Glissez un point pour le déplacer. Quand tout est en place : 2 Relier.')

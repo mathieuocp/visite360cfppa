@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Éditeur pour assembler une visite virtuelle à partir de photos 360. Un guide pas à pas fait clignoter l'action à faire dans chaque étape : importer et classer les photos par groupe, les placer sur un plan, cliquer une fois dans chaque photo pour l'orienter, prévisualiser, puis publier sur le site web.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Encode+Sans+Condensed:wght@600;700;800&family=Encode+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/theme.css?v=10">
+<link rel="stylesheet" href="assets/theme.css?v=11">
 <style>
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:8px max(3vw,14px);background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
 .steps{display:flex;flex-wrap:wrap;gap:4px}
@@ -80,6 +80,7 @@
 .seg .btn.on i.n{background:var(--acc);color:#fff}
 .mhint{margin:4px 0 10px;font-size:15px;font-weight:600;min-height:1.5em}
 #plan:focus-visible{outline:3px solid var(--acc)}
+.dot.seul{box-shadow:0 0 0 4px #f2b705,0 1px 4px rgb(0 0 0/.4)}
 #plan.dropok{box-shadow:0 0 0 3px var(--acc)}
 .sech{font:700 17px "Encode Sans Condensed",sans-serif;margin:12px 0 0;color:var(--mute)}
 /* orienter */
@@ -191,6 +192,8 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 @media(prefers-reduced-motion:reduce){.coach-on{animation:none}}
 #coach{position:fixed;z-index:90;width:min(330px,calc(100vw - 20px));background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 14px 8px;box-shadow:0 12px 30px rgb(0 0 0/.35);font-size:15px}
 #coach[hidden],#coach [hidden]{display:none!important}
+/* le texte de la bulle laisse passer les clics vers les boutons dessous ; seuls ses propres boutons restent cliquables */
+#coach{pointer-events:none}#coach button,#coach a{pointer-events:auto}
 #coach.up::before,#coach.down::before{content:"";position:absolute;left:var(--ax,50%);width:14px;height:14px;margin-left:-7px;background:var(--ink);transform:rotate(45deg)}
 #coach.up::before{top:-6px}#coach.down::before{bottom:-6px}
 #coach p{margin:0}
@@ -219,7 +222,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   </nav>
   <span class="save" id="save"></span>
   <!-- VERSION : à changer à chaque mise à jour de l'éditeur (à retirer à la fin du projet) -->
-  <span class="ver" title="Version de l’éditeur, pour suivre son évolution">Version 10 · 11 déc., 16 h 24</span>
+  <span class="ver" title="Version de l’éditeur, pour suivre son évolution">Version 11 · 11 déc., 16 h 30</span>
   <button class="btn sm" id="help" title="Afficher l’aide de cette étape">? Aide</button>
 </header>
 
@@ -274,16 +277,16 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
         <button class="btn" id="m-link"><i class="n">2</i> Relier</button>
         <button class="btn" id="chain" title="Relie d’un coup les photos de chaque groupe, dans leur ordre">Relier chaque groupe en chaîne</button>
       </div>
-      <p class="mhint" id="mode-hint"></p>
-      <div class="planbox" id="plan" tabindex="0" aria-label="Plan"></div>
-      <div class="tools">
+      <div class="tools" style="margin-top:6px">
         <button class="btn sm" id="undo" disabled title="Ctrl+Z">↶ Annuler</button>
         <button class="btn sm" id="unplace" disabled title="Touche Suppr">Retirer le point choisi</button>
         <button class="btn sm danger" id="replan">Tout recommencer</button>
         <label class="btn sm" id="planfile-btn">Image du plan<input type="file" id="planfile" accept="image/*" hidden></label>
-        <button class="demo-btn" data-demo="plan">Voir comment</button>
-        <button class="demo-btn" data-demo="formes">En L ou en carré ?</button>
       </div>
+      <p class="mhint" id="mode-hint"></p>
+      <div class="planbox" id="plan" tabindex="0" aria-label="Plan"></div>
+      <div class="tools"><button class="demo-btn" data-demo="plan">Voir comment</button>
+        <button class="demo-btn" data-demo="formes">En L ou en carré ?</button></div>
     </div>
   </div>
 </section>
@@ -385,9 +388,9 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   <button class="coff" id="coach-off">Je n’ai plus besoin d’aide pour cette étape</button>
 </div>
 
-<script src="assets/catalogue.js?v=10"></script>
-<script src="assets/v360.js?v=10"></script>
-<script src="assets/demos.js?v=10"></script>
-<script src="assets/editeur.js?v=10"></script>
+<script src="assets/catalogue.js?v=11"></script>
+<script src="assets/v360.js?v=11"></script>
+<script src="assets/demos.js?v=11"></script>
+<script src="assets/editeur.js?v=11"></script>
 </body>
 </html>
