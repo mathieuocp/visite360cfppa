@@ -24,8 +24,9 @@ Site statique : GitHub Pages (Settings › Pages › Deploy from a branch › `m
 
 ## Image de marque
 
-- Logo : déposer `assets/logo.png` (fond transparent, affiché sur le bandeau).
-- Couleurs : en haut de `assets/theme.css` (`--brand`, `--brand-ink`, `--acc`).
+- Logos : `assets/logo-blanc.*` (bandeau foncé) et `assets/logo-fonce.*`, repris du dépôt chariotelevateur.
+- Secteurs et programmes : `assets/catalogue.js` (relevés sur le site du centre).
+- Couleurs : en haut de `assets/theme.css` (marine #1E395D, bleu #2B688D, rouge du logo #D71920) ; polices Encode Sans, comme le site du centre.
 
 ## Fichiers
 

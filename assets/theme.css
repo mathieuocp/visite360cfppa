@@ -1,35 +1,36 @@
-/* VOICE: atelier d'un centre de formation professionnelle — direct, pratique, accueillant.
-   IDEA: un plan d'atelier tracé au bleu, épinglé à côté de la photo 360.
-   PICTURE: la photo 360 elle-même, grande ; le plan bleu à côté.
-   COLOUR and TYPE: couleurs de l'établissement (variables --brand ci-dessous, à ajuster aux couleurs officielles), orange pour l'action. Barlow Condensed + Barlow.
-   LAYOUT: bandeau aux couleurs du CFP, barre d'étapes, puis photo | plan qui s'empilent sur téléphone. */
+/* VOICE: institutionnelle et accueillante, comme le site du CFP Pavillon-de-l'Avenir.
+   IDEA: une visite d'école guidée : un panneau d'accueil, puis les ateliers par secteur.
+   PICTURE: la photo 360 plein écran ; le plan en médaillon.
+   COLOUR and TYPE: couleurs du site cfppa.csskamloup.gouv.qc.ca (marine #1E395D, bleu #2B688D, anthracite #3B3C3E) et rouge du logo #D71920. Encode Sans Condensed + Encode Sans, les polices du site.
+   LAYOUT: bandeau marine, contenu sur fond clair ; la visite occupe tout l'écran. */
 
 /* ====== COULEURS DE L'ÉTABLISSEMENT : modifier ici ====== */
 :root{
-  --brand:#0c4a7d;      /* couleur principale (bandeau) */
+  --brand:#1e395d;      /* marine du site du CFP (bandeau) */
+  --brand2:#2b688d;     /* bleu du site du CFP (liens, boutons secondaires) */
   --brand-ink:#ffffff;  /* texte sur la couleur principale */
-  --acc:#f2541b;        /* action : flèches, boutons principaux */
+  --acc:#d71920;        /* rouge du logo : flèches, boutons principaux */
 }
 /* ========================================================= */
 
 :root{color-scheme:light dark;
---bg:light-dark(#f3f2ee,#131518);--paper:light-dark(#ffffff,#1c1f23);--ink:light-dark(#1b1e21,#ebe9e4);
---mute:light-dark(#5d615f,#a4a7a9);--line:light-dark(#d9d6cd,#33373b);--blue:light-dark(#1d64c8,#6ea6ef);
+--bg:light-dark(#f2f3f5,#121821);--paper:light-dark(#ffffff,#1a2230);--ink:light-dark(#2a2b2d,#ebe9e4);
+--mute:light-dark(#5d615f,#a4a7a9);--line:light-dark(#d9d6cd,#33373b);--blue:light-dark(#2b688d,#78b4d6);
 --grid:light-dark(#e5ecf7,#1f2833);--ok:light-dark(#1d7a46,#5cc48a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Encode Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Encode Sans Condensed","Encode Sans",sans-serif;font-weight:700;line-height:1.05;margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--blue)}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 
 /* bandeau */
 .brandbar{display:flex;align-items:center;gap:14px;padding:10px max(3vw,14px);background:var(--brand);color:var(--brand-ink)}
-.brandbar img{height:44px;width:auto;display:block}
+.brandbar img{height:52px;width:auto;display:block}
 .brandbar .who{display:flex;flex-direction:column;line-height:1.15}
 .brandbar .who small{font-size:13px;opacity:.85}
-.brandbar .who b{font:700 22px "Barlow Condensed",sans-serif}
+.brandbar .who b{font:700 22px "Encode Sans Condensed",sans-serif}
 .brandbar .sp{margin-left:auto}
 .brandbar a,.brandbar button.lnk{color:var(--brand-ink)}
 

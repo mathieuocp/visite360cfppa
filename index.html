@@ -2,77 +2,362 @@
 <html lang="fr-CA">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Visite virtuelle 360°</title>
-<meta name="claude:search" content="Visite virtuelle 360 degrés des ateliers d'un centre de formation professionnelle. On regarde autour de soi en glissant dans la photo et on avance d'un atelier à l'autre en cliquant les flèches, avec une mini-carte et un menu par secteur.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Visite virtuelle 360° — CFP Pavillon-de-l'Avenir</title>
+<meta name="claude:search" content="Visite virtuelle 360 degrés des ateliers d'un centre de formation professionnelle, organisée par secteur de formation. Une page d'accueil présente les secteurs et les programmes ; dans la visite, on regarde autour en glissant, on avance avec les flèches ou les boutons Précédent et Suivant, avec un menu des secteurs, un plan et les coordonnées du centre.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Encode+Sans+Condensed:wght@400;600;700;800&family=Encode+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/theme.css">
 <style>
 html,body{height:100%}
-body{display:flex;flex-direction:column;background:#0d0f11}
-.brandbar{flex:none;flex-wrap:wrap}
-.brandbar h1{font-size:clamp(22px,3vw,30px)}
-.secs{flex:none;display:flex;gap:6px;overflow-x:auto;padding:8px max(3vw,14px);background:var(--paper);border-bottom:1px solid var(--line);scrollbar-width:thin}
-.secs button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font-weight:600;color:var(--ink)}
-.secs button.on{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
-.stage{flex:1;position:relative;min-height:320px}
+body{background:#0b1320;overflow:hidden}
+.ico{width:22px;height:22px;flex:none}
+/* bandeau */
+.bar{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;gap:14px;padding:10px max(2.4vw,12px);padding-top:max(10px,env(safe-area-inset-top));
+  background:linear-gradient(180deg,rgb(14 28 48/.92),rgb(14 28 48/.72));color:#fff;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.bar .logo{height:46px;width:auto;display:block}
+.bar .sep{width:1px;align-self:stretch;background:rgb(255 255 255/.28);margin:4px 2px}
+.bar .tt{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.bar .tt small{font:600 12px "Encode Sans",sans-serif;opacity:.8;letter-spacing:.02em}
+.bar .tt b{font:700 20px "Encode Sans Condensed",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar nav{margin-left:auto;display:flex;gap:6px;flex-wrap:nowrap}
+.tb{min-height:44px;min-width:44px;padding:0 14px;border-radius:8px;border:1px solid rgb(255 255 255/.28);background:rgb(255 255 255/.08);color:#fff;cursor:pointer;font:600 15px "Encode Sans",sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.tb:hover{background:rgb(255 255 255/.18)}
+.tb[aria-pressed=true]{background:#fff;color:var(--brand);border-color:#fff}
+.tb.red{background:var(--acc);border-color:var(--acc)}
+.tb.red:hover{background:#b8151b}
+body.home .intour{display:none}
+@media(max-width:820px){.tb .lb{display:none}.tb{padding:0 10px}.bar .tt small{display:none}.bar .logo{height:38px}}
+@media(max-width:560px){.bar .sep,.bar .tt{display:none}}
+/* visionneuse plein écran */
+.stage{position:fixed;inset:0}
 .stage .vslot{position:absolute;inset:0;aspect-ratio:auto;height:auto}
 .stage .vw{border-radius:0}
-.tip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgb(0 0 0/.72);color:#fff;padding:10px 18px;border-radius:24px;font-weight:600;pointer-events:none;transition:opacity .5s;z-index:6;text-align:center;max-width:calc(100% - 24px)}
-.tip.hide{opacity:0}
-.mapbtn{position:absolute;left:12px;bottom:12px;z-index:6}
+.stage .vcap,.stage .vbtns{display:none}
+body.home .stage .hs{display:none}
+/* accueil */
+#home{position:fixed;inset:0;z-index:20;overflow-y:auto;overscroll-behavior:contain}
+body:not(.home) #home{display:none}
+.hero{min-height:min(88vh,860px);display:flex;align-items:flex-end;padding:120px max(5vw,18px) 56px;
+  background:linear-gradient(90deg,rgb(16 33 56/.94) 0%,rgb(16 33 56/.78) 38%,rgb(16 33 56/.12) 72%,transparent),linear-gradient(0deg,rgb(16 33 56/.85),transparent 45%);color:#fff}
+.hero .in{max-width:640px}
+.kick{display:inline-flex;align-items:center;gap:10px;font:700 15px "Encode Sans",sans-serif;color:#fff;background:var(--acc);padding:6px 12px;border-radius:4px}
+.hero h1{font:800 clamp(38px,6vw,64px)/1.02 "Encode Sans Condensed",sans-serif;margin:18px 0 14px;text-wrap:balance}
+.hero p{font-size:clamp(17px,1.6vw,19px);line-height:1.55;margin:0 0 22px;color:#e6edf5;max-width:58ch}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.big{min-height:56px;padding:0 26px;border-radius:8px;border:0;font:700 18px "Encode Sans",sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:10px;text-decoration:none}
+.big.red{background:var(--acc);color:#fff;box-shadow:0 10px 24px -10px rgb(215 25 32/.8)}
+.big.red:hover{background:#b8151b}
+.big.ghost{background:rgb(255 255 255/.12);color:#fff;border:1px solid rgb(255 255 255/.45)}
+.big.ghost:hover{background:rgb(255 255 255/.22)}
+.meta{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:22px;font-size:15px;color:#cfd9e6}
+.meta b{color:#fff}
+.secs{background:var(--bg);color:var(--ink);padding:56px max(5vw,18px) 40px}
+.secs .wrap{max-width:1240px;margin:0 auto}
+.secs h2{font:800 clamp(30px,3.4vw,42px)/1.05 "Encode Sans Condensed",sans-serif;color:light-dark(var(--brand),#e8eef6);margin:0 0 6px}
+.secs .sub{color:var(--mute);margin:0 0 26px;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px}
+.sc{background:var(--paper);border-radius:10px;overflow:hidden;box-shadow:0 1px 2px rgb(0 0 0/.06),0 6px 20px -10px rgb(20 40 70/.25);display:flex;flex-direction:column}
+.sc h3{font:700 22px/1.15 "Encode Sans Condensed",sans-serif;margin:0;padding:16px 18px;background:var(--brand);color:#fff;border-bottom:4px solid var(--acc)}
+.sc ul{list-style:none;margin:0;padding:8px}
+.sc li button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;min-height:52px;padding:8px 10px;border:0;border-radius:8px;background:none;cursor:pointer;color:var(--ink);font:600 16px "Encode Sans",sans-serif}
+.sc li button:hover{background:light-dark(#eef3f8,#22304a)}
+.sc li button .n{margin-left:auto;font-weight:500;font-size:13px;color:var(--mute);white-space:nowrap}
+.sc li button .go{width:30px;height:30px;border-radius:50%;background:light-dark(#e7eef5,#2a3a55);display:grid;place-items:center;flex:none;color:var(--brand2)}
+.sc li button:hover .go{background:var(--acc);color:#fff}
+.foot{background:var(--brand);color:#dfe8f2;padding:34px max(5vw,18px) calc(34px + env(safe-area-inset-bottom))}
+.foot .wrap{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:24px 48px;align-items:center}
+.foot img{height:56px}
+.foot p{margin:0;line-height:1.6}
+.foot a{color:#fff}
+/* dans la visite */
+.place{position:fixed;left:max(2.4vw,12px);top:86px;z-index:10;width:min(380px,calc(100vw - 24px));background:rgb(255 255 255/.96);color:#2a2b2d;border-radius:10px;box-shadow:0 10px 30px -8px rgb(0 0 0/.45);overflow:hidden}
+:root[data-theme=dark] .place{background:rgb(26 34 48/.96);color:#ebe9e4}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .place{background:rgb(26 34 48/.96);color:#ebe9e4}}
+.place .hd{padding:12px 16px 12px;border-left:5px solid var(--acc)}
+.place .sec{font:700 13px "Encode Sans",sans-serif;color:var(--brand2);text-transform:none}
+.place h2{font:800 24px/1.1 "Encode Sans Condensed",sans-serif;margin:2px 0 4px;color:inherit}
+.place .ph{font-size:15px;color:var(--mute)}
+.place .more{border-top:1px solid var(--line);padding:10px 16px 14px;font-size:15px}
+.place .more p{margin:0 0 8px}
+.place .tog{background:none;border:0;color:var(--brand2);font:600 14px "Encode Sans",sans-serif;cursor:pointer;padding:0;min-height:32px}
+body.home .place{display:none}
+.place.min .more{display:none}
+@media(max-width:700px){.place{top:auto;bottom:calc(92px + env(safe-area-inset-bottom));left:8px;width:calc(100% - 16px)}.place h2{font-size:20px}.place .hd{padding:8px 12px}}
+.seq{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));z-index:10;display:flex;align-items:center;gap:8px;background:rgb(14 28 48/.88);padding:8px;border-radius:12px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 10px 30px -8px rgb(0 0 0/.5);max-width:calc(100vw - 16px)}
+body.home .seq{display:none}
+.seq .sb{min-height:48px;padding:0 16px;border-radius:8px;border:0;background:rgb(255 255 255/.1);color:#fff;font:600 15px "Encode Sans",sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.seq .sb:hover:not(:disabled){background:rgb(255 255 255/.22)}
+.seq .sb.nx{background:var(--acc)}
+.seq .sb.nx:hover:not(:disabled){background:#b8151b}
+.seq .sb:disabled{opacity:.35;cursor:default}
+.dots{display:flex;gap:6px;padding:0 6px;overflow-x:auto;max-width:40vw;scrollbar-width:none}
+.dots button{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid rgb(255 255 255/.7);background:transparent;cursor:pointer;padding:0;position:relative}
+.dots button::before{content:"";position:absolute;inset:-12px -4px}
+.dots button.on{background:#fff;border-color:#fff;width:28px;border-radius:7px}
+.seq .sb.rot[aria-pressed=true]{background:#fff;color:var(--brand)}
+@media(max-width:700px){.seq .sb .lb{display:none}.dots{max-width:30vw}}
+.minimap{bottom:calc(92px + env(safe-area-inset-bottom));right:max(2.4vw,12px);width:min(300px,32vw)}
 .minimap.off{display:none}
-@media(max-width:600px){.minimap{width:55%}}
-.none{max-width:560px;margin:12vh auto;padding:24px;background:var(--paper);border-radius:14px;color:var(--ink);text-align:center}
-.none h2{font-size:32px;margin-bottom:8px}
+body.home .minimap{display:none}
+@media(max-width:700px){.minimap{width:46vw;top:76px;bottom:auto;right:8px}}
+/* tiroirs et fenêtres */
+.scrim{position:fixed;inset:0;z-index:40;background:rgb(8 14 24/.5);opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;bottom:0;left:0;z-index:41;width:min(420px,92vw);background:var(--paper);color:var(--ink);transform:translateX(-102%);transition:transform .25s;display:flex;flex-direction:column;box-shadow:10px 0 40px rgb(0 0 0/.3)}
+.drawer.on{transform:none}
+@media(prefers-reduced-motion:reduce){.drawer,.scrim{transition:none}}
+.dh{display:flex;align-items:center;gap:10px;padding:16px 16px 14px;background:var(--brand);color:#fff;padding-top:max(16px,env(safe-area-inset-top))}
+.dh h2{font:800 24px "Encode Sans Condensed",sans-serif;margin:0}
+.dh .x{margin-left:auto}
+.dl{overflow-y:auto;padding:8px 10px 24px;flex:1}
+.dsec{margin-top:10px}
+.dsec>h3{font:700 14px "Encode Sans",sans-serif;color:var(--brand2);margin:10px 8px 4px}
+.dgrp>button{width:100%;display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 10px;border:0;border-radius:8px;background:none;color:var(--ink);font:700 16px "Encode Sans",sans-serif;text-align:left;cursor:pointer}
+.dgrp>button:hover{background:light-dark(#eef3f8,#22304a)}
+.dgrp.on>button{background:light-dark(#e6eef6,#22304a);box-shadow:inset 4px 0 0 var(--acc)}
+.dgrp>button small{margin-left:auto;color:var(--mute);font-weight:500;font-size:13px}
+.dgrp ol{margin:2px 0 8px 22px;padding:0;list-style:none;border-left:2px solid var(--line)}
+.dgrp:not(.on) ol{display:none}
+.dgrp li button{width:100%;text-align:left;min-height:40px;padding:4px 12px;border:0;background:none;color:var(--ink);cursor:pointer;font:500 15px "Encode Sans",sans-serif;border-radius:0 6px 6px 0}
+.dgrp li button:hover{background:light-dark(#f2f5f9,#1f2b40)}
+.dgrp li button.on{color:var(--acc);font-weight:700;box-shadow:inset 3px 0 0 var(--acc)}
+.dfoot{padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.modal{position:fixed;z-index:42;left:50%;top:50%;transform:translate(-50%,-50%) scale(.98);width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--paper);color:var(--ink);border-radius:12px;box-shadow:0 30px 80px rgb(0 0 0/.45);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.modal.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%)}
+.modal .mh{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:4px solid var(--acc);background:var(--brand);color:#fff}
+.modal .mh h2{font:800 26px "Encode Sans Condensed",sans-serif;margin:0}
+.modal .mb{padding:18px 20px 22px}
+.modal .mb p{margin:0 0 12px}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:4px 0 16px}
+@media(max-width:560px){.how{grid-template-columns:minmax(0,1fr)}}
+.how div{background:light-dark(#f2f5f9,#1f2b40);border-radius:10px;padding:14px;text-align:center}
+.how svg{width:56px;height:56px;display:block;margin:0 auto 8px}
+.how b{display:block;font:700 18px "Encode Sans Condensed",sans-serif}
+.how span{font-size:14px;color:var(--mute)}
+.keys{font-size:14px;color:var(--mute);margin:0}
+kbd{display:inline-block;min-width:26px;padding:1px 7px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;font:600 13px "Encode Sans",sans-serif;color:var(--ink);text-align:center}
+dl.info{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:8px 0 0}
+dl.info dt{font-weight:700}dl.info dd{margin:0}
+.none{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--ink);text-align:center;z-index:25}
+.none h2{font:800 36px "Encode Sans Condensed",sans-serif;color:var(--brand)}
+.load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;font-weight:600;z-index:5}
 </style>
 </head>
-<body>
-<header class="brandbar">
-  <img src="assets/logo.png" alt="CFP Pavillon-de-l'Avenir" onerror="this.remove()">
-  <div class="who"><small>CFP Pavillon-de-l'Avenir</small><h1 id="ttl">Visite virtuelle 360°</h1></div>
+<body class="home">
+<header class="bar">
+  <button class="tb intour" id="b-menu" aria-label="Menu des secteurs" aria-controls="drawer"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="lb">Secteurs</span></button>
+  <a href="./" id="b-logo" title="Accueil de la visite"><img class="logo" src="assets/logo-blanc.webp" alt="Pavillon-de-l'Avenir, Centre de formation professionnelle"></a>
+  <span class="sep"></span>
+  <div class="tt"><small>Visite virtuelle 360°</small><b id="ttl">Découvrez nos ateliers</b></div>
+  <nav>
+    <button class="tb intour" id="b-plan" aria-pressed="true" aria-label="Afficher le plan"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span class="lb">Plan</span></button>
+    <button class="tb" id="b-info" aria-label="Infos sur le centre"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span class="lb">Le centre</span></button>
+    <button class="tb intour" id="b-help" aria-label="Comment naviguer"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17v.5"/></svg><span class="lb">Aide</span></button>
+    <button class="tb" id="b-fs" aria-label="Plein écran"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </nav>
 </header>
-<nav class="secs" id="secs" aria-label="Secteurs"></nav>
-<main class="stage" id="stage">
-  <div class="vslot" id="slot"><div class="planbox mini minimap" id="mini"></div></div>
-  <div class="tip" id="tip">Glissez pour regarder autour · Cliquez les flèches pour avancer</div>
-  <button class="btn sm mapbtn" id="mapbtn" aria-pressed="true">Plan</button>
-</main>
+
+<div class="stage"><div class="vslot" id="slot"><div class="planbox mini minimap" id="mini"></div></div></div>
+<p class="load" id="load">Chargement de la visite…</p>
+
+<section id="home" aria-label="Accueil">
+  <div class="hero"><div class="in">
+    <span class="kick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg>Visite virtuelle 360°</span>
+    <h1 id="h-title">Découvrez le Pavillon-de-l'Avenir</h1>
+    <p id="h-intro"></p>
+    <div class="cta">
+      <button class="big red" id="start">Commencer la visite <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <button class="big ghost" id="tosecs">Choisir un secteur</button>
+    </div>
+    <div class="meta" id="h-meta"></div>
+  </div></div>
+  <div class="secs" id="secs"><div class="wrap">
+    <h2>Nos secteurs de formation</h2>
+    <p class="sub">Choisissez un programme pour visiter ses ateliers et ses classes.</p>
+    <div class="grid" id="grid"></div>
+  </div></div>
+  <footer class="foot"><div class="wrap">
+    <img src="assets/logo-blanc.webp" alt="">
+    <p id="f-addr"></p>
+    <p id="f-date"></p>
+  </div></footer>
+</section>
+
+<aside class="place" id="place" aria-live="polite">
+  <div class="hd"><div class="sec" id="p-sec"></div><h2 id="p-grp"></h2><div class="ph" id="p-ph"></div></div>
+  <div class="more" id="p-more"></div>
+</aside>
+<div class="seq" id="seq">
+  <button class="sb" id="prev" aria-label="Lieu précédent"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span class="lb">Précédent</span></button>
+  <div class="dots" id="dots"></div>
+  <button class="sb nx" id="next" aria-label="Lieu suivant"><span class="lb" id="next-lb">Suivant</span><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+  <button class="sb rot" id="rot" aria-pressed="false" aria-label="Rotation automatique" title="Rotation automatique"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg></button>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<nav class="drawer" id="drawer" aria-label="Secteurs et lieux">
+  <div class="dh"><h2>Secteurs</h2><button class="tb x" id="d-close" aria-label="Fermer">✕</button></div>
+  <div class="dl" id="dlist"></div>
+  <div class="dfoot"><button class="btn" id="d-home" style="width:100%">← Retour à l'accueil de la visite</button></div>
+</nav>
+<div class="modal" id="m-help" role="dialog" aria-modal="true" aria-labelledby="mh-t">
+  <div class="mh"><h2 id="mh-t">Comment visiter</h2><button class="tb" data-close style="margin-left:auto" aria-label="Fermer">✕</button></div>
+  <div class="mb">
+    <div class="how">
+      <div><svg viewBox="0 0 56 56" fill="none" stroke="var(--brand2)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 28h36M10 28l6-6M10 28l6 6M46 28l-6-6M46 28l-6 6"/><circle cx="28" cy="28" r="5" fill="var(--acc)" stroke="none"/></svg><b>Regarder autour</b><span>Glissez dans l'image avec la souris ou le doigt.</span></div>
+      <div><svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="17" fill="var(--acc)" stroke="#fff" stroke-width="3"/><path d="M20 32l8-8 8 8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Avancer</b><span>Cliquez une flèche rouge, ou le bouton Suivant en bas.</span></div>
+      <div><svg viewBox="0 0 56 56" fill="none" stroke="var(--brand2)" stroke-width="3.4" stroke-linecap="round"><path d="M14 18h28M14 28h28M14 38h28"/></svg><b>Choisir un secteur</b><span>Le bouton Secteurs, en haut à gauche, mène partout.</span></div>
+    </div>
+    <p class="keys">Au clavier : <kbd>←</kbd> <kbd>→</kbd> lieu précédent ou suivant · <kbd>+</kbd> <kbd>−</kbd> zoom · <kbd>Échap</kbd> fermer.</p>
+    <p style="margin-top:16px"><button class="big red" data-close style="min-height:48px;font-size:16px">C'est parti</button></p>
+  </div>
+</div>
+<div class="modal" id="m-info" role="dialog" aria-modal="true" aria-labelledby="mi-t">
+  <div class="mh"><h2 id="mi-t">Le Pavillon-de-l'Avenir</h2><button class="tb" data-close style="margin-left:auto" aria-label="Fermer">✕</button></div>
+  <div class="mb" id="mi-body"></div>
+</div>
+
+<script src="assets/catalogue.js"></script>
 <script src="assets/v360.js"></script>
 <script>
 {
 const { esc, wrapA, geo, makeViewer, planHTML, setCone, groups } = V360;
 const $ = s => document.querySelector(s);
-let T = null, G = null, planURL = null, cur = null;
+const store = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
+let T = null, G = null, planURL = null, cur = null, GR = [], SEQ = [];
 const V = makeViewer(p => 'visite/' + p.file);
+V.mount($('#slot'));
+const ROT = .06; // vitesse de la rotation automatique (rad/s)
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function nbrsOf(p) { return G.placed(p) ? G.nbrs(p).filter(n => G.placed(n.q)) : []; }
+/* ---------- données ---------- */
+const site = () => Object.assign({}, CFP.infos, T.site || {});
+const fmtDate = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' }); };
+function buildGroups() {
+  // groupes dans l'ordre de la visite ; secteur, description et lien publiés par l'éditeur
+  const info = new Map((T.groups || []).map(g => [g.name, g]));
+  GR = groups(T.photos).map(([name, ps]) => {
+    const g = info.get(name) || {}, guess = CFP.guess(name) || {};
+    return { name, ps, secteur: g.secteur || guess.secteur || 'Autres lieux', desc: g.desc || '', url: g.url ?? guess.url ?? '' };
+  });
+  SEQ = GR.flatMap(g => g.ps);
+}
+const groupOf = p => GR.find(g => g.ps.includes(p));
+const sectors = () => { const m = new Map(); for (const g of GR) { if (!m.has(g.secteur)) m.set(g.secteur, []); m.get(g.secteur).push(g); } return [...m.entries()]; };
+
+/* ---------- accueil ---------- */
+function renderHome() {
+  const s = site(), secs = sectors();
+  $('#h-title').textContent = T.title || "Découvrez le Pavillon-de-l'Avenir";
+  $('#h-intro').textContent = s.intro;
+  const pub = fmtDate(T.published || T.updated);
+  $('#h-meta').innerHTML = `<span><b>${secs.length}</b> secteur${secs.length > 1 ? 's' : ''}</span><span><b>${GR.length}</b> lieu${GR.length > 1 ? 'x' : ''} à visiter</span>` +
+    (pub ? `<span>Photos publiées le <b>${esc(pub)}</b></span>` : '') + (s.photosDate ? `<span>Photos prises : <b>${esc(s.photosDate)}</b></span>` : '');
+  $('#grid').innerHTML = secs.map(([sec, gs]) => `<article class="sc"><h3>${esc(sec)}</h3><ul>${gs.map(g => `<li><button data-g="${GR.indexOf(g)}"><span>${esc(g.name)}</span><span class="n">${g.ps.length} vue${g.ps.length > 1 ? 's' : ''}</span><span class="go"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button></li>`).join('')}</ul></article>`).join('');
+  $('#f-addr').innerHTML = `<b>${esc(s.nom)}</b><br>${esc(s.adresse)}<br>Tél. : ${esc(s.tel)} · <a href="${esc(s.web)}" target="_blank" rel="noopener">Site du centre ↗</a>`;
+  $('#f-date').innerHTML = pub ? `Visite publiée le ${esc(pub)}` : '';
+  $('#ttl').textContent = T.title || 'Découvrez nos ateliers';
+}
+function showHome() {
+  document.body.classList.add('home'); closeAll();
+  try { history.replaceState(null, '', location.pathname); } catch (_) {}
+  const p = SEQ[0]; if (p) { V.setSpots([]); V.show(p); }
+  V.st.auto = reduce ? 0 : ROT * 1.3; V.draw(); $('#home').scrollTop = 0;
+}
+function enterTour(id) {
+  document.body.classList.remove('home');
+  V.st.auto = $('#rot').getAttribute('aria-pressed') === 'true' ? ROT : 0;
+  goTo(id, null);
+  if (!store.get('v360-aide-vue')) { store.set('v360-aide-vue', '1'); openModal('#m-help'); }
+}
+$('#start').addEventListener('click', () => enterTour(SEQ[0].id));
+$('#tosecs').addEventListener('click', () => $('#secs').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }));
+$('#grid').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) enterTour(GR[+b.dataset.g].ps[0].id); });
+$('#b-logo').addEventListener('click', e => { e.preventDefault(); showHome(); });
+
+/* ---------- visite ---------- */
 function goTo(id, yaw) {
-  const p = G.P(id) || T.photos[0]; if (!p) return; cur = p.id;
+  const p = G.P(id) || SEQ[0]; if (!p) return; cur = p.id;
   try { history.replaceState(null, '', '#' + p.id); } catch (_) {}
   V.show(p, yaw);
-  const o = G.offset(p) ?? 0, ns = nbrsOf(p);
+  const o = G.offset(p) ?? 0, ns = G.placed(p) ? G.nbrs(p).filter(n => G.placed(n.q)) : [];
   V.setSpots(ns.map(n => ({ lon: G.bearing(p, n.q) - o, lat: -.28, label: n.q.name, id: n.q.id })));
   V.st.onSpot = s => { const q = G.P(s.id); goTo(q.id, wrapA(G.bearing(p, q) - (G.offset(q) ?? 0))); };
   const mm = $('#mini'); mm.hidden = !G.placed(p);
   planHTML(mm, T, planURL, { sel: p.id, nb: ns.map(n => n.q.id), cone: V.st.yaw + o });
   V.st.onView = y => setCone(mm, y + o);
-  document.querySelectorAll('#secs button').forEach(b => b.classList.toggle('on', b.dataset.s === p.sector));
-  ns.forEach(n => V.prefetch(n.q));
+  // carte du lieu
+  const g = groupOf(p), i = g.ps.indexOf(p);
+  $('#p-sec').textContent = g.secteur; $('#p-grp').textContent = g.name;
+  $('#p-ph').textContent = g.ps.length > 1 ? `${p.name} · vue ${i + 1} de ${g.ps.length}` : p.name;
+  const hasMore = g.desc || g.url;
+  $('#p-more').hidden = !hasMore;
+  $('#p-more').innerHTML = (g.desc ? `<p>${esc(g.desc)}</p>` : '') + (g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">Le programme sur le site du centre ↗</a>` : '');
+  // séquence
+  const k = SEQ.indexOf(p);
+  $('#prev').disabled = k <= 0; $('#next').disabled = k >= SEQ.length - 1;
+  const nx = SEQ[k + 1], ng = nx && groupOf(nx);
+  $('#next-lb').textContent = !nx ? 'Fin' : ng !== g ? `Suivant : ${ng.name}` : 'Suivant';
+  $('#dots').innerHTML = g.ps.map(q => `<button class="${q === p ? 'on' : ''}" data-id="${esc(q.id)}" aria-label="${esc(q.name)}" title="${esc(q.name)}"></button>`).join('');
+  renderDrawer();
+  [SEQ[k + 1], SEQ[k - 1], ...ns.map(n => n.q)].forEach(q => q && V.prefetch(q));
 }
-V.st.onMove = () => $('#tip').classList.add('hide');
-setTimeout(() => $('#tip').classList.add('hide'), 7000);
-$('#mapbtn').addEventListener('click', e => {
-  const off = $('#mini').classList.toggle('off'); e.currentTarget.setAttribute('aria-pressed', String(!off));
+const step = d => { const k = SEQ.findIndex(q => q.id === cur), q = SEQ[k + d]; if (q) goTo(q.id, null); };
+$('#prev').addEventListener('click', () => step(-1));
+$('#next').addEventListener('click', () => step(1));
+$('#dots').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) goTo(b.dataset.id, null); });
+$('#rot').addEventListener('click', e => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  e.currentTarget.setAttribute('aria-pressed', String(on)); V.st.auto = on ? ROT : 0; V.draw();
 });
+V.st.onMove = () => { if (!document.body.classList.contains('home')) { V.st.auto = 0; $('#rot').setAttribute('aria-pressed', 'false'); } };
 $('#mini').addEventListener('click', e => { const d = e.target.closest('.dot'); if (d) goTo(d.dataset.id, null); });
-$('#secs').addEventListener('click', e => {
-  const b = e.target.closest('[data-s]'); if (!b) return;
-  const p = T.photos.find(q => q.sector === b.dataset.s); if (p) goTo(p.id, null);
-});
-addEventListener('hashchange', () => { const id = location.hash.slice(1); if (T && id !== cur && G.P(id)) goTo(id, null); });
+$('#b-plan').addEventListener('click', e => { const off = $('#mini').classList.toggle('off'); e.currentTarget.setAttribute('aria-pressed', String(!off)); });
+$('#b-fs').addEventListener('click', () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); } catch (_) {} });
 
+/* ---------- menu des secteurs ---------- */
+function renderDrawer() {
+  const p = G.P(cur), cg = p && groupOf(p);
+  $('#dlist').innerHTML = sectors().map(([sec, gs]) => `<div class="dsec"><h3>${esc(sec)}</h3>${gs.map(g => `<div class="dgrp${g === cg ? ' on' : ''}">
+    <button data-g="${GR.indexOf(g)}">${esc(g.name)}<small>${g.ps.length} vue${g.ps.length > 1 ? 's' : ''}</small></button>
+    <ol>${g.ps.map(q => `<li><button class="${q.id === cur ? 'on' : ''}" data-id="${esc(q.id)}">${esc(q.name)}</button></li>`).join('')}</ol></div>`).join('')}</div>`).join('');
+}
+const scrim = $('#scrim');
+function closeAll() { document.querySelectorAll('.drawer.on,.modal.on').forEach(x => x.classList.remove('on')); scrim.classList.remove('on'); }
+function openDrawer() { closeAll(); renderDrawer(); $('#drawer').classList.add('on'); scrim.classList.add('on'); $('#d-close').focus(); }
+function openModal(sel) { closeAll(); $(sel).classList.add('on'); scrim.classList.add('on'); $(sel).querySelector('[data-close]').focus(); }
+$('#b-menu').addEventListener('click', openDrawer);
+$('#d-close').addEventListener('click', closeAll);
+$('#d-home').addEventListener('click', showHome);
+scrim.addEventListener('click', closeAll);
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeAll));
+$('#dlist').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.id) { closeAll(); goTo(b.dataset.id, null); return; }
+  if (b.dataset.g) { closeAll(); goTo(GR[+b.dataset.g].ps[0].id, null); }
+});
+$('#b-help').addEventListener('click', () => openModal('#m-help'));
+$('#b-info').addEventListener('click', () => {
+  const s = site(), pub = fmtDate(T.published || T.updated);
+  $('#mi-body').innerHTML = `<p>${esc(s.intro)}</p><dl class="info"><dt>Adresse</dt><dd>${esc(s.adresse)}</dd><dt>Téléphone</dt><dd>${esc(s.tel)}</dd>
+    <dt>Site Web</dt><dd><a href="${esc(s.web)}" target="_blank" rel="noopener">${esc(s.web.replace(/^https?:\/\//, '').replace(/\/$/, ''))} ↗</a></dd>
+    ${pub ? `<dt>Visite publiée</dt><dd>${esc(pub)}</dd>` : ''}${s.photosDate ? `<dt>Photos prises</dt><dd>${esc(s.photosDate)}</dd>` : ''}</dl>`;
+  openModal('#m-info');
+});
+addEventListener('keydown', e => {
+  if (e.target.matches('input,textarea,select')) return;
+  if (e.key === 'Escape') { closeAll(); return; }
+  if (document.body.classList.contains('home') || document.querySelector('.modal.on,.drawer.on')) return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); step(1); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); step(-1); }
+  else if (e.key === '+' || e.key === '=') V.zoom(1 / 1.2);
+  else if (e.key === '-') V.zoom(1.2);
+});
+addEventListener('hashchange', () => { const id = location.hash.slice(1); if (T && id && id !== cur && G.P(id)) enterTour(id); });
+
+/* ---------- chargement ---------- */
 (async () => {
   try {
     const r = await fetch('visite/tour.json', { cache: 'no-cache' });
@@ -80,17 +365,17 @@ addEventListener('hashchange', () => { const id = location.hash.slice(1); if (T 
     T = await r.json();
     if (!T.photos?.length) throw 0;
   } catch (_) {
-    $('#stage').innerHTML = '<div class="none"><h2>La visite arrive bientôt</h2><p>Aucune visite n’est encore publiée.</p><p><a class="btn pri" href="editeur.html">Ouvrir l’éditeur</a></p></div>';
-    $('#secs').hidden = true; return;
+    $('#load').remove();
+    document.body.insertAdjacentHTML('beforeend', '<div class="none"><div><h2>La visite arrive bientôt</h2><p>Aucune visite n’est encore publiée.</p><p><a class="btn pri" href="editeur.html">Ouvrir l’éditeur</a></p></div></div>');
+    return;
   }
-  G = geo(T);
-  if (T.plan) planURL = 'visite/' + T.plan;
-  if (T.title) { $('#ttl').textContent = T.title; document.title = T.title + ' — Visite 360°'; }
-  const gs = groups(T.photos);
-  $('#secs').innerHTML = gs.map(([g]) => `<button data-s="${esc(g)}">${esc(g)}</button>`).join('');
-  $('#secs').hidden = gs.length < 2;
-  V.mount($('#slot'));
-  goTo(location.hash.slice(1) || T.photos[0].id, null);
+  $('#load').remove();
+  G = geo(T); if (T.plan) planURL = 'visite/' + T.plan;
+  buildGroups(); renderHome();
+  if (innerWidth < 700) { $('#mini').classList.add('off'); $('#b-plan').setAttribute('aria-pressed', 'false'); }
+  document.title = (T.title || 'Visite virtuelle 360°') + " — CFP Pavillon-de-l'Avenir";
+  const id = location.hash.slice(1);
+  if (id && G.P(id)) enterTour(id); else showHome();
 })();
 }
 </script>

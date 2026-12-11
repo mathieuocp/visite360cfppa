@@ -39,7 +39,7 @@ window.V360 = (() => {
       '<div class="vbtns"><button class="vb" data-z="-1" aria-label="Zoom avant">+</button><button class="vb" data-z="1" aria-label="Zoom arrière">−</button><button class="vb vfs" aria-label="Plein écran">⤢</button></div>';
     const cv = el.querySelector('canvas'), hs = el.querySelector('.hs'), cap = el.querySelector('.vcap'), msg = el.querySelector('.vmsg');
     const gl = cv.getContext('webgl', { antialias: false });
-    const st = { yaw: 0, pitch: 0, fov: 80 / D, spots: [], onPick: null, onSpot: null, onView: null, onMove: null, id: null, ok: false };
+    const st = { auto: 0, yaw: 0, pitch: 0, fov: 80 / D, spots: [], onPick: null, onSpot: null, onView: null, onMove: null, id: null, ok: false };
     let tex, uRes, uYaw, uPitch, uTh, MAXT = 4096;
     if (gl) {
       const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); return s; };
@@ -62,8 +62,14 @@ gl_FragColor=texture2D(t,vec2(lon/6.2831853+.5,.5-lat/3.1415927));}`));
     } else msg.textContent = 'WebGL n’est pas disponible dans ce navigateur.';
 
     let raf = 0; const draw = () => { if (!raf) raf = requestAnimationFrame(frame); };
-    function frame() {
-      raf = 0; const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+    let last = 0;
+    function frame(t) {
+      raf = 0;
+      if (st.auto && st.ok && !drag && !document.hidden) { // rotation automatique (présentation)
+        const dt = last ? Math.min(.05, (t - last) / 1000) : 0; last = t;
+        st.yaw = wrapA(st.yaw + st.auto * dt); raf = requestAnimationFrame(frame);
+      } else last = 0;
+      const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
       const r = Math.min(devicePixelRatio || 1, 2);
       if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = Math.round(W * r); cv.height = Math.round(H * r); }
       if (gl && st.ok) {
@@ -167,7 +173,7 @@ gl_FragColor=texture2D(t,vec2(lon/6.2831853+.5,.5-lat/3.1415927));}`));
       hs.innerHTML = list.map((s, i) => `<button class="spot${s.ghost ? ' ghost' : ''}" data-i="${i}" title="${esc(s.label)}"><span class="c"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></span><span class="l">${esc(s.label)}</span></button>`).join('');
       draw();
     }
-    return { el, st, show, setSpots, draw, prefetch: p => p && source(p).catch(() => {}), forget: id => cache.delete(id),
+    return { el, st, show, setSpots, draw, prefetch: p => p && source(p).catch(() => {}), turn: d => { st.yaw = wrapA(st.yaw + d); draw(); }, zoom, forget: id => cache.delete(id),
       mount: slot => { if (el.parentNode !== slot) slot.prepend(el); draw(); } };
   }
 

@@ -10,13 +10,19 @@ const store = {
 };
 
 /* ---------- état ---------- */
-const S = { photos: [], links: [], planBlob: null, planURL: null, planA: 4 / 3, title: '', empties: [],
+const S = { photos: [], links: [], planBlob: null, planURL: null, planA: 4 / 3, title: '', empties: [], ginfo: {}, site: {},
   sel: null, view: 'photos', mode: 'move', from: null, oSel: null, oTarget: null, vCur: null };
 const G = geo(S);
 const { P, placed, bearing, nbrs, offset } = G;
 const sortPhotos = () => S.photos.sort((a, b) => a.order - b.order);
 const renumber = () => S.photos.forEach((p, i) => p.order = i);
 const nbrsSorted = p => nbrs(p).sort((m, n) => m.q.order - n.q.order);
+/* infos d'un groupe : secteur de formation, description et lien vers le programme */
+function gi(name) {
+  if (!S.ginfo[name]) { const g = CFP.guess(name) || {}; S.ginfo[name] = { secteur: g.secteur || '', desc: '', url: g.url || '' }; }
+  return S.ginfo[name];
+}
+const SECTEURS = CFP.secteurs.map(x => x.s);
 
 /* ---------- stockage local (IndexedDB) ---------- */
 let db = null;
@@ -37,7 +43,7 @@ function saveMeta() {
     const info = {};
     for (const p of S.photos) info[p.id] = { x: p.x, y: p.y, sector: p.sector, name: p.name, order: p.order };
     try {
-      await tx('meta', 'readwrite', s => s.put({ links: S.links, planA: S.planA, title: S.title, info }, 'state'));
+      await tx('meta', 'readwrite', s => s.put({ links: S.links, planA: S.planA, title: S.title, info, ginfo: S.ginfo, site: S.site }, 'state'));
       $('#save').textContent = db ? 'Enregistré sur cet ordinateur' : 'Non enregistré (stockage indisponible)';
     } catch (e) { $('#save').textContent = 'Échec de l’enregistrement'; }
   }, 300);
@@ -115,6 +121,8 @@ $('#loadpub').addEventListener('click', async e => {
     } catch (_) {}
   }
   S.links = (T.links || []).filter(l => P(l.a) && P(l.b)); S.planA = T.planA || 4 / 3; S.title = T.title || '';
+  S.ginfo = {}; for (const g of T.groups || []) S.ginfo[g.name] = { secteur: g.secteur || '', desc: g.desc || '', url: g.url || '' };
+  S.site = T.site || {};
   if (T.plan) try {
     const pb = await (await fetch('visite/' + T.plan, { cache: 'no-store' })).blob();
     S.planBlob = pb; S.planURL = URL.createObjectURL(pb); await tx('meta', 'readwrite', s => s.put(pb, 'plan'));
@@ -130,6 +138,7 @@ function renderPhotos() {
   V.mount($('#slot-photos')); V.st.onPick = null; V.st.onSpot = null; V.setSpots([]);
   V.show(P(S.sel) || null);
   if (!S.photos.length) V.el.querySelector('.vmsg').textContent = 'Importez des photos 360 pour commencer.';
+  const inf = g => gi(g);
   gList = groups(S.photos).concat(S.empties.filter(g => !S.photos.some(p => p.sector === g)).map(g => [g, []]));
   const names = gList.map(g => g[0]);
   $('#ptools').style.display = S.photos.length ? '' : 'none';
@@ -140,6 +149,12 @@ function renderPhotos() {
         <small>${ps.length} photo${ps.length > 1 ? 's' : ''}</small>
         <button class="btn sm" data-gmove="-1" data-gi="${gi}" aria-label="Monter le groupe"${gi === 0 ? ' disabled' : ''}>↑</button>
         <button class="btn sm" data-gmove="1" data-gi="${gi}" aria-label="Descendre le groupe"${gi === gList.length - 1 ? ' disabled' : ''}>↓</button></div>
+      <div class="ginfo">
+        <label>Secteur de formation <select data-gsec="${gi}">${['', ...SECTEURS, 'Autres lieux'].map(o => `<option value="${esc(o)}"${o === inf(g).secteur ? ' selected' : ''}>${o ? esc(o) : '— à choisir —'}</option>`).join('')}</select></label>
+        <details${inf(g).desc || inf(g).url ? ' open' : ''}><summary>Texte pour les visiteurs (facultatif)</summary>
+          <textarea data-gdesc="${gi}" rows="2" placeholder="Ex. : Atelier de 600 m² équipé de ponts élévateurs ; DEP de 1800 heures.">${esc(inf(g).desc)}</textarea>
+          <input data-gurl="${gi}" value="${esc(inf(g).url)}" placeholder="Lien vers la page du programme (https://…)"></details>
+      </div>
       <div class="grid">${ps.length ? ps.map((p, i) => `
         <div class="card${p.id === S.sel ? ' sel' : ''}" draggable="true" data-id="${p.id}">
           <div class="badges">${placed(p) ? '<span>placée</span>' : ''}${offset(p) != null ? '<span class="ok">orientée</span>' : ''}</div>
@@ -186,16 +201,22 @@ sections.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.name) { const p = P(t.dataset.name); p.name = t.value.trim() || p.name; saveMeta(); render(); return; }
   if (t.dataset.sec) { movePhoto(t.dataset.sec, t.value.trim() || 'Sans groupe', null); return; }
+  if (t.dataset.gsec) { gi(gList[+t.dataset.gsec][0]).secteur = t.value; saveMeta(); return; }
+  if (t.dataset.gdesc) { gi(gList[+t.dataset.gdesc][0]).desc = t.value.trim(); saveMeta(); return; }
+  if (t.dataset.gurl) { const v = t.value.trim(); gi(gList[+t.dataset.gurl][0]).url = /^https?:\/\//.test(v) || !v ? v : 'https://' + v; saveMeta(); return; }
   if (t.classList.contains('gname')) {
     const old = gList[+t.dataset.gi][0], nw = t.value.trim();
     if (!nw || nw === old) { t.value = old; return; }
     S.photos.forEach(p => { if (p.sector === old) p.sector = nw; });
+    if (!S.ginfo[nw] && S.ginfo[old]) { const o = S.ginfo[old], g = CFP.guess(nw) || {}; S.ginfo[nw] = { ...o, secteur: o.secteur || g.secteur || '', url: o.url || g.url || '' }; }
+    delete S.ginfo[old];
     S.empties = S.empties.map(g => g === old ? nw : g).filter(g => !S.photos.some(p => p.sector === g));
     // si le nom existait déjà, les deux groupes fusionnent à la place du premier
     flatten(groups(S.photos)); saveMeta(); render();
   }
 });
 sections.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });
+sections.addEventListener('focusout', e => { if (e.target.matches('textarea[data-gdesc]')) e.target.dispatchEvent(new Event('change', { bubbles: true })); });
 // glisser-déposer des cartes
 let dragId = null;
 sections.addEventListener('dragstart', e => {
@@ -215,6 +236,11 @@ sections.addEventListener('drop', e => {
   movePhoto(dragId, gList[+sec.dataset.gi][0], c ? c.dataset.id : null);
 });
 $('#sortname').addEventListener('click', () => { flatten(groups(S.photos).map(([g, ps]) => [g, ps.slice().sort(byName)])); saveMeta(); render(); });
+$('#sortgaz').addEventListener('click', () => { flatten(groups(S.photos).sort((a, b) => a[0].localeCompare(b[0], 'fr', { numeric: true }))); saveMeta(); render(); });
+$('#sortgsec').addEventListener('click', () => {
+  const gs = groups(S.photos), rank = g => { const s = gi(g[0]).secteur; return s ? (s === 'Autres lieux' ? 98 : CFP.order(s)) : 99; };
+  flatten(gs.map((g, i) => [g, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0])); saveMeta(); render();
+});
 $('#newgroup').addEventListener('click', () => {
   let n = 1, name = 'Nouveau groupe'; const all = new Set([...S.photos.map(p => p.sector), ...S.empties]);
   while (all.has(name)) name = `Nouveau groupe ${++n}`;
@@ -236,7 +262,7 @@ async function removePhoto(id, btn) {
 async function wipeAll() {
   S.photos.forEach(p => { URL.revokeObjectURL(p.thumbURL); V.forget(p.id); });
   if (S.planURL) URL.revokeObjectURL(S.planURL);
-  Object.assign(S, { photos: [], links: [], planBlob: null, planURL: null, sel: null, oSel: null, vCur: null, planA: 4 / 3, title: '', empties: [] });
+  Object.assign(S, { photos: [], links: [], planBlob: null, planURL: null, sel: null, oSel: null, vCur: null, planA: 4 / 3, title: '', empties: [], ginfo: {}, site: {} });
   try { await tx('photos', 'readwrite', s => s.clear()); await tx('meta', 'readwrite', s => s.clear()); } catch (_) {}
 }
 let armT = 0;
@@ -399,6 +425,7 @@ const ghRepoDefault = () => {
 function renderPublier() {
   V.st.onView = null;
   $('#title').value = S.title;
+  for (const k of ['intro', 'photosDate', 'adresse', 'tel', 'web']) { const el = $('#site-' + k); if (el) el.value = S.site[k] ?? (k === 'photosDate' ? '' : CFP.infos[k]); }
   if (!$('#repo').value) $('#repo').value = store.get('v360-repo') || ghRepoDefault();
   if (!$('#token').value) { let t = store.get('v360-token') || ''; if (!t) try { t = sessionStorage.getItem('v360-token') || ''; } catch (_) {} $('#token').value = t; $('#remember').checked = !!store.get('v360-token'); }
   const ps = S.photos, pl = ps.filter(placed), ol = oList(), notOr = ol.filter(p => !isDone(p)), lonely = pl.filter(p => !nbrs(p).length);
@@ -408,11 +435,14 @@ function renderPublier() {
     [S.links.length > 0, `${S.links.length} lien(s) entre les photos`],
     [!notOr.length && ol.length > 0, notOr.length ? `${notOr.length} photo(s) pas encore orientée(s) : ${notOr.slice(0, 4).map(p => p.name).join(', ')}${notOr.length > 4 ? '…' : ''}` : 'Toutes les photos reliées sont orientées'],
     [!lonely.length, lonely.length ? `${lonely.length} photo(s) sans lien (on ne peut pas s’y rendre avec une flèche) : ${lonely.slice(0, 4).map(p => p.name).join(', ')}` : 'Chaque photo placée a au moins un lien'],
+    [!groups(ps).some(([g]) => !gi(g).secteur), (() => { const m = groups(ps).filter(([g]) => !gi(g).secteur).map(([g]) => g); return m.length ? `Groupe(s) sans secteur de formation : ${m.join(', ')}` : 'Chaque groupe a son secteur de formation'; })()],
     [true, ps[0] ? `La visite commence par « ${ps[0].name} » (la première photo du premier groupe)` : 'Point de départ : la première photo'],
+    [true, `Date de publication affichée aux visiteurs : ${new Date().toLocaleDateString('fr-CA', { day: 'numeric', month: 'long', year: 'numeric' })}`],
   ];
   $('#check').innerHTML = items.map(([ok, t]) => `<li class="${ok ? '' : 'warn'}">${esc(t)}</li>`).join('');
 }
 $('#title').addEventListener('change', e => { S.title = e.target.value.trim(); saveMeta(); });
+for (const k of ['intro', 'photosDate', 'adresse', 'tel', 'web']) $('#site-' + k).addEventListener('change', e => { S.site[k] = e.target.value.trim(); saveMeta(); });
 $('#repo').addEventListener('change', e => store.set('v360-repo', e.target.value.trim()));
 $('#remember').addEventListener('change', e => store.set('v360-token', e.target.checked ? $('#token').value.trim() : null));
 $('#token').addEventListener('change', e => { const v = e.target.value.trim(); try { sessionStorage.setItem('v360-token', v); } catch (_) {} if ($('#remember').checked) store.set('v360-token', v); });
@@ -432,7 +462,9 @@ async function webPhoto(p) {
 }
 function tourJSON() {
   return {
-    version: 1, title: S.title || 'Visite 360', updated: new Date().toISOString(), planA: S.planA,
+    version: 2, title: S.title || '', published: new Date().toISOString(), updated: new Date().toISOString(), planA: S.planA,
+    site: Object.fromEntries(Object.entries(S.site).filter(([, v]) => v)),
+    groups: groups(S.photos).map(([name]) => ({ name, secteur: gi(name).secteur || 'Autres lieux', desc: gi(name).desc, url: gi(name).url })),
     plan: S.planBlob ? `plan.${extOf(S.planBlob)}` : null,
     photos: S.photos.map(p => ({ id: p.id, name: p.name, sector: p.sector, file: `photos/${p.id}.jpg`, x: p.x, y: p.y })),
     links: S.links.filter(l => P(l.a) && P(l.b)).map(({ a, b, ya, yb }) => ({ a, b, ya, yb })),
@@ -513,7 +545,8 @@ const TOURS = {
     { el: '#pick', t: '1. Importer', x: '<p>Choisissez vos photos 360 (le format large 2:1 que produit la caméra). Vous pouvez aussi les glisser dans ce cadre.</p><p>Le groupe est deviné d’après le nom du fichier.</p>' },
     { el: '#loadpub', t: 'Reprendre une visite', x: '<p>Si une visite est déjà en ligne, ce bouton la ramène ici pour la modifier — pratique sur un autre ordinateur.</p>' },
     { el: '#sections', t: '2. Classer', x: '<p>Les photos sont rangées par groupe (un secteur : Électricité, Charpenterie…). Tout se modifie :</p><ul><li><b>Renommer</b> : cliquez le nom de la photo.</li><li><b>Changer de groupe</b> : modifiez le champ du dessous, ou glissez la carte dans un autre groupe.</li><li><b>Réordonner</b> : glissez la carte, ou ◀ ▶.</li><li><b>Renommer un groupe</b> : cliquez son titre.</li></ul>' },
-    { el: '#ptools', t: 'Outils', x: '<p><b>Trier par nom</b> remet chaque groupe dans l’ordre des noms de fichiers. <b>Nouveau groupe</b> crée un groupe vide où glisser des photos.</p><p>L’ordre compte : c’est l’ordre de visite, et la première photo est le point de départ.</p>' },
+    { el: '.ginfo', t: 'Le secteur de formation', x: '<p>Chaque groupe appartient à un secteur (Bâtiment et travaux publics, Santé…). Il est souvent deviné d’après le nom ; vérifiez-le.</p><p>Les visiteurs choisissent d’abord un secteur, puis un programme. Vous pouvez aussi écrire un court texte et le lien vers la page du programme.</p>' },
+    { el: '#ptools', t: 'L’ordre de la visite', x: '<p>L’ordre compte : c’est la séquence des boutons Précédent et Suivant, et la première photo est le point de départ.</p><ul><li><b>Groupes par secteur</b> : range les groupes dans l’ordre des secteurs du centre.</li><li><b>Groupes A → Z</b> : ordre alphabétique.</li><li><b>Photos A → Z</b> : chaque groupe dans l’ordre des noms de fichiers.</li></ul><p>Ou placez-les à la main, dans l’ordre que vous préférez, avec ↑ ↓ et ◀ ▶.</p>' },
     { el: '#slot-photos', t: '3. Reconnaître', x: '<p>Cliquez une photo pour la voir ici. Glissez dedans pour regarder autour.</p><p>C’est ainsi qu’on reconnaît l’endroit et qu’on devine quelle photo vient <b>à côté</b>, <b>en avant</b> ou <b>en arrière</b>.</p>' },
     { el: '#steps [data-v=plan]', t: 'Ensuite : le plan', x: '<p>Quand vos photos sont prêtes, passez à l’étape <b>Plan</b>.</p>' },
   ],
@@ -537,7 +570,7 @@ const TOURS = {
   ],
   publier: [
     { t: 'Publier', x: '<p>Publier envoie la visite sur le site web. Les photos sont allégées automatiquement ; vos originaux ne changent pas.</p>' },
-    { el: '#pub-title', t: 'Le titre', x: '<p>C’est le titre que verront les visiteurs.</p>' },
+    { el: '#pub-title', t: 'L’accueil de la visite', x: '<p>Le titre, le texte d’accueil et la saison des photos s’affichent sur la page d’accueil. La date de publication s’ajoute toute seule : elle dit aux visiteurs si les photos sont récentes.</p>' },
     { el: '#check', t: 'La vérification', x: '<p>Les points d’exclamation signalent ce qui manque. Rien n’est bloquant : vous pouvez publier et revenir corriger plus tard.</p>' },
     { el: '#gh-box', t: 'Publier directement', x: '<p>Il faut un jeton GitHub (une clé personnelle). Il se colle une seule fois ; la marche à suivre est dans « Obtenir un jeton ».</p>' },
     { el: '#zip-box', t: 'Sans jeton', x: '<p>Téléchargez le paquet et remettez-le à l’administrateur du site.</p>' },
@@ -616,6 +649,7 @@ addEventListener('hashchange', () => go(location.hash.slice(1)));
       name: info[r.id]?.name || r.name, order: info[r.id]?.order ?? i }));
     sortPhotos(); renumber();
     S.links = (meta?.links || []).filter(l => P(l.a) && P(l.b)); S.planA = meta?.planA || 4 / 3; S.title = meta?.title || '';
+    S.ginfo = meta?.ginfo || {}; S.site = meta?.site || {};
     if (plan) { S.planBlob = plan; S.planURL = URL.createObjectURL(plan); }
     $('#save').textContent = S.photos.length ? 'Repris là où vous étiez' : '';
   } catch (e) { db = null; $('#save').textContent = 'Stockage local indisponible : le travail ne sera pas conservé'; }

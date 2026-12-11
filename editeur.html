@@ -6,7 +6,7 @@
 <title>Éditeur de visite 360</title>
 <meta name="claude:search" content="Éditeur pour assembler une visite virtuelle à partir de photos 360. Une visite guidée explique chaque étape : importer et classer les photos par groupe, les placer sur un plan, cliquer une fois dans chaque photo pour l'orienter, prévisualiser, puis publier sur le site web.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Encode+Sans+Condensed:wght@600;700;800&family=Encode+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/theme.css">
 <style>
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:8px max(3vw,14px);background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
@@ -38,9 +38,14 @@
 .sec{margin-top:18px;border-radius:12px;padding:10px;border:2px solid transparent}
 .sec.over{border-color:var(--acc);background:var(--grid)}
 .sech2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.gname{font:700 22px "Barlow Condensed",sans-serif;border:1px solid transparent;background:transparent;border-radius:6px;padding:2px 6px;min-height:40px;width:auto;max-width:100%;field-sizing:content;min-width:8ch}
+.gname{font:700 22px "Encode Sans Condensed",sans-serif;border:1px solid transparent;background:transparent;border-radius:6px;padding:2px 6px;min-height:40px;width:auto;max-width:100%;field-sizing:content;min-width:8ch}
 .gname:hover,.gname:focus{border-color:var(--line);background:var(--paper)}
 .sech2 small{color:var(--mute);font-size:14px}
+.ginfo{margin:4px 0 0 6px;font-size:14px}
+.ginfo label{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-weight:600;color:var(--mute)}
+.ginfo select{min-height:38px;font-size:15px;color:var(--ink)}
+.ginfo details{margin-top:6px}.ginfo summary{cursor:pointer;color:var(--blue);font-weight:600;min-height:32px;display:flex;align-items:center}
+.ginfo textarea,.ginfo input{display:block;width:100%;max-width:640px;margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--paper);font-size:16px;resize:vertical}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:8px;min-height:60px}
 .card{background:var(--paper);border:2px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
 .card.sel{border-color:var(--acc)}
@@ -63,7 +68,7 @@
 .chip{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font-size:14px;font-weight:600}
 .chip.sel{background:var(--acc);border-color:var(--acc);color:#fff}.chip.placed{border-color:var(--blue)}
 .chip.done::after{content:" ✓";color:var(--ok)}.chip.sel.done::after{color:#fff}
-.sech{font:700 17px "Barlow Condensed",sans-serif;margin:12px 0 0;color:var(--mute)}
+.sech{font:700 17px "Encode Sans Condensed",sans-serif;margin:12px 0 0;color:var(--mute)}
 /* orienter */
 .prompt{background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;margin-bottom:12px}
 .prompt b{color:var(--acc)}.prompt .chip{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 35%,transparent)}
@@ -110,8 +115,8 @@ details.help li{margin:4px 0}
 </head>
 <body>
 <div class="brandbar">
-  <img src="assets/logo.png" alt="" onerror="this.remove()">
-  <div class="who"><small>CFP Pavillon-de-l'Avenir</small><b>Éditeur de visite 360°</b></div>
+  <img src="assets/logo-blanc.webp" alt="Pavillon-de-l'Avenir">
+  <div class="who"><small>Administration</small><b>Éditeur de la visite 360°</b></div>
   <span class="sp"></span>
   <a href="./" target="_blank" rel="noopener">Voir la visite publiée ↗</a>
 </div>
@@ -145,7 +150,10 @@ details.help li{margin:4px 0}
         <p id="imp" style="margin:10px 0 0" aria-live="polite"></p>
       </div>
       <div class="tools" id="ptools">
-        <button class="btn sm" id="sortname">Trier chaque groupe par nom</button>
+        <span class="hint" style="margin:0">Ordre :</span>
+        <button class="btn sm" id="sortgsec">Groupes par secteur</button>
+        <button class="btn sm" id="sortgaz">Groupes A → Z</button>
+        <button class="btn sm" id="sortname">Photos A → Z</button>
         <button class="btn sm" id="newgroup">+ Nouveau groupe</button>
       </div>
       <div id="sections"></div>
@@ -218,7 +226,16 @@ details.help li{margin:4px 0}
   <div class="pub">
     <div class="panel">
       <h2>La visite</h2>
-      <label class="field" id="pub-title"><span>Titre affiché aux visiteurs</span><input id="title" placeholder="Visite du Pavillon-de-l'Avenir"></label>
+      <div id="pub-title">
+        <label class="field"><span>Titre de la page d'accueil</span><input id="title" placeholder="Découvrez le Pavillon-de-l'Avenir"></label>
+        <label class="field"><span>Texte d'accueil</span><textarea id="site-intro" rows="4" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;resize:vertical"></textarea></label>
+        <label class="field"><span>Photos prises (affiché aux visiteurs, facultatif)</span><input id="site-photosDate" placeholder="Automne 2026"></label>
+      </div>
+      <details class="help"><summary>Coordonnées du centre</summary>
+        <label class="field"><span>Adresse</span><input id="site-adresse"></label>
+        <label class="field"><span>Téléphone</span><input id="site-tel"></label>
+        <label class="field"><span>Site Web</span><input id="site-web"></label>
+      </details>
       <ul class="check" id="check"></ul>
     </div>
     <div>
@@ -258,6 +275,7 @@ details.help li{margin:4px 0}
   </div>
 </div>
 
+<script src="assets/catalogue.js"></script>
 <script src="assets/v360.js"></script>
 <script src="assets/editeur.js"></script>
 </body>
