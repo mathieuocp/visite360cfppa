@@ -111,6 +111,65 @@ details.help li{margin:4px 0}
 #tour-box ul{margin:0 0 8px;padding-left:1.2em}
 #tour-box .tn{display:flex;gap:8px;align-items:center;margin-top:12px}
 #tour-box .tn .ct{color:var(--mute);font-size:14px;margin-right:auto}
+/* démonstrations animées */
+.dm-wrap{position:relative;width:100%;overflow:hidden;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.dm-stage{position:absolute;left:0;top:0;width:640px;height:360px;transform-origin:0 0;font-size:13px;color:var(--ink);user-select:none;pointer-events:none}
+.dm-stage>*{position:absolute}
+.dm-cap{display:none;margin:8px 2px 0;font-size:15px;font-weight:600;min-height:1.5em}
+.dm-text .dm-cap{display:block}
+.dm-cur{left:0;top:0;z-index:50;transition:transform .6s cubic-bezier(.45,.05,.3,1);filter:drop-shadow(0 2px 3px rgb(0 0 0/.4))}
+.dm-cur svg{display:block;transition:transform .12s}.dm-cur.down svg{transform:scale(.82)}
+.dm-ring{width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:3px solid var(--acc);z-index:49;animation:dmr .45s ease-out forwards}
+@keyframes dmr{from{transform:scale(.3);opacity:1}to{transform:scale(1.2);opacity:0}}
+.dm-ghost{left:0;top:0;z-index:48;opacity:.85;transition:transform .6s cubic-bezier(.45,.05,.3,1);box-shadow:0 8px 20px rgb(0 0 0/.35)}
+.dm-win{width:210px;background:var(--paper);border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 4px 14px rgb(0 0 0/.15)}
+.dm-wt{background:var(--grid);padding:5px 10px;font-weight:700}
+.dm-file{display:flex;gap:8px;align-items:center;padding:6px 10px;font-weight:600}
+.dm-file i{width:44px;height:22px;border-radius:3px;background-size:cover;flex:none}
+.dm-file.on{background:color-mix(in srgb,var(--brand2) 25%,transparent)}
+.dm-drop{width:370px;height:98px;border:2px dashed var(--line);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--paper);transition:.2s}
+.dm-drop b{font:700 18px "Encode Sans Condensed",sans-serif}.dm-drop span{color:var(--mute)}
+.dm-drop.over{border-color:var(--acc);background:var(--grid)}
+.dm-stack{padding:10px 14px;border-radius:8px;background:var(--brand);color:#fff;font-weight:700}
+.dm-card{width:96px;background:var(--paper);border:2px solid var(--line);border-radius:7px;overflow:hidden;transition:left .5s,top .5s,opacity .4s}
+.dm-th{height:38px;background-size:cover;background-position:center}
+.dm-nm{padding:2px 5px;font-weight:600;font-size:11.5px;white-space:nowrap;overflow:hidden;border:1px solid transparent;margin:2px;border-radius:4px;min-height:20px}
+.dm-ctl{display:flex;gap:3px;padding:0 3px 3px}.dm-ctl span{flex:1;line-height:14px;text-align:center;border:1px solid var(--line);border-radius:4px;font-size:10px}
+.dm-edit{border-color:var(--acc)!important;background:var(--bg)}
+.dm-sel{background:color-mix(in srgb,var(--brand2) 45%,transparent)!important}
+.dm-gh{display:flex;gap:6px;align-items:center;transition:top .5s,left .5s,opacity .3s}
+.dm-gh b{font:700 17px "Encode Sans Condensed",sans-serif;border:1px solid transparent;border-radius:4px;padding:0 4px;min-width:3ch}
+.dm-ud{border:1px solid var(--line);border-radius:4px;padding:0 6px;font-size:11px;background:var(--paper)}
+.dm-pano{border-radius:8px;overflow:hidden;background-repeat:repeat-x;transition:background-position 0s linear;box-shadow:inset 0 0 0 1px var(--line)}
+.dm-spot{position:absolute;top:55%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff;font-weight:700;font-size:11px}
+.dm-spot i{font-style:normal;width:30px;height:30px;border-radius:50%;background:var(--acc);border:2px solid #fff;display:grid;place-items:center;transform:rotate(-90deg)}
+.dm-spot span{background:rgb(0 0 0/.7);padding:1px 6px;border-radius:4px;white-space:nowrap}
+.dm-chips{display:flex;flex-wrap:wrap;gap:5px}
+.dm-chip{padding:4px 10px;border-radius:14px;border:1px solid var(--line);background:var(--paper);font-weight:600}
+.dm-chip.on{background:var(--acc);border-color:var(--acc);color:#fff}.dm-chip.done::after{content:" ✓";color:var(--ok)}
+.dm-btn{padding:6px 14px;border:1px solid var(--line);border-radius:7px;background:var(--paper);font-weight:700}
+.dm-btn.on{background:var(--ink);color:var(--bg)}
+.dm-plan{border:1px solid var(--line);border-radius:8px;background-color:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:20px 20px}
+.dm-plan svg{position:absolute;inset:0}.dm-plan line{stroke:var(--blue);stroke-width:3}
+.dm-dot{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--blue);border:3px solid var(--paper);box-shadow:0 1px 4px rgb(0 0 0/.4);z-index:2}
+.dm-dot.pop{animation:dmp .35s ease-out}@keyframes dmp{from{transform:scale(0)}}
+.dm-dot.sel{background:var(--acc)}.dm-dot.from{box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 45%,transparent)}
+.dm-dot span{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:3px;font-size:11px;font-weight:600;white-space:nowrap;background:var(--paper);padding:0 4px;border-radius:4px}
+.dm-walk{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:4px solid var(--acc);z-index:3;transition:left .8s ease-in-out,top .8s ease-in-out}
+.dm-shape b{display:block;font:800 40px "Encode Sans Condensed",sans-serif;color:var(--brand2)}.dm-shape span{font-size:18px;color:var(--mute)}
+.dm-prompt{background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 12px;font-size:14px}.dm-prompt b{color:var(--acc)}
+.dm-cone{position:absolute;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;z-index:1;transition:transform 0s linear;
+background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transparent) 0 70deg,transparent 0);-webkit-mask:radial-gradient(circle,#000 0 60%,transparent 71%);mask:radial-gradient(circle,#000 0 60%,transparent 71%)}
+.dm-ok{padding:5px 12px;border-radius:14px;background:var(--ok);color:#fff;font-weight:700;transition:opacity .4s}
+.dm-dlg{width:min(780px,calc(100vw - 24px));max-width:none;border:0;border-radius:14px;padding:14px 16px 16px;background:var(--paper);color:var(--ink);box-shadow:0 24px 60px rgb(0 0 0/.45)}
+.dm-dlg::backdrop{background:rgb(10 14 20/.6)}
+.dm-top{display:flex;align-items:center;gap:12px;margin-bottom:10px}.dm-top h3{font-size:22px;margin-right:auto}
+.dm-tt{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--mute);cursor:pointer}
+.demo-btn{border:0;background:none;color:var(--blue);font-weight:700;cursor:pointer;min-height:36px;padding:0 6px;font-size:15px}
+.demo-btn::before{content:"▶ ";color:var(--acc)}
+#tour-box.wide{width:min(600px,calc(100vw - 24px))}
+#tour-box .tdemo{margin:4px 0 8px}
+#tour-box details.tx summary{cursor:pointer;color:var(--blue);font-weight:600;min-height:32px;display:flex;align-items:center}
 </style>
 </head>
 <body>
@@ -146,6 +205,7 @@ details.help li{margin:4px 0}
         <div class="row">
           <label class="btn pri" id="pick">Choisir des photos<input type="file" id="file" accept="image/*" multiple hidden></label>
           <button class="btn" id="loadpub">Reprendre la visite publiée</button>
+          <button class="demo-btn" data-demo="importer">Voir comment</button>
         </div>
         <p id="imp" style="margin:10px 0 0" aria-live="polite"></p>
       </div>
@@ -155,6 +215,7 @@ details.help li{margin:4px 0}
         <button class="btn sm" id="sortgaz">Groupes A → Z</button>
         <button class="btn sm" id="sortname">Photos A → Z</button>
         <button class="btn sm" id="newgroup">+ Nouveau groupe</button>
+        <button class="demo-btn" data-demo="classer">Voir comment classer</button>
       </div>
       <div id="sections"></div>
       <div class="tools" style="margin-top:28px"><button class="btn sm danger" id="wipe">Tout effacer de cet ordinateur</button></div>
@@ -180,6 +241,8 @@ details.help li{margin:4px 0}
         <button class="btn" id="chain">Relier chaque groupe en chaîne</button>
         <label class="btn" id="planfile-btn">Image du plan<input type="file" id="planfile" accept="image/*" hidden></label>
         <button class="btn" id="unplace">Retirer du plan</button>
+        <button class="demo-btn" data-demo="plan">Voir comment</button>
+        <button class="demo-btn" data-demo="formes">En L ou en carré ?</button>
       </div>
       <div class="planbox" id="plan"></div>
       <p class="hint" id="mode-hint"></p>
@@ -203,6 +266,7 @@ details.help li{margin:4px 0}
         <button class="btn" id="oprev">← Précédente</button>
         <button class="btn pri" id="onext">Suivante →</button>
         <button class="btn" id="oclear">Effacer les clics de cette photo</button>
+        <button class="demo-btn" data-demo="orienter">Voir comment</button>
       </div>
     </div>
     <div class="panel sticky">
@@ -277,6 +341,7 @@ details.help li{margin:4px 0}
 
 <script src="assets/catalogue.js"></script>
 <script src="assets/v360.js"></script>
+<script src="assets/demos.js"></script>
 <script src="assets/editeur.js"></script>
 </body>
 </html>

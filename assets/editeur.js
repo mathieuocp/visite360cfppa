@@ -542,9 +542,9 @@ const TOURS = {
     { el: '#help', t: 'Besoin d’aide ?', x: '<p>Ce bouton relance le guide de l’étape où vous êtes, quand vous voulez.</p>' },
   ],
   photos: [
-    { el: '#pick', t: '1. Importer', x: '<p>Choisissez vos photos 360 (le format large 2:1 que produit la caméra). Vous pouvez aussi les glisser dans ce cadre.</p><p>Le groupe est deviné d’après le nom du fichier.</p>' },
+    { el: '#drop', demo: 'importer', t: '1. Importer', x: '<p>Choisissez vos photos 360 (le format large 2:1 que produit la caméra). Vous pouvez aussi les glisser dans ce cadre.</p><p>Le groupe est deviné d’après le nom du fichier.</p>' },
     { el: '#loadpub', t: 'Reprendre une visite', x: '<p>Si une visite est déjà en ligne, ce bouton la ramène ici pour la modifier — pratique sur un autre ordinateur.</p>' },
-    { el: '#sections', t: '2. Classer', x: '<p>Les photos sont rangées par groupe (un secteur : Électricité, Charpenterie…). Tout se modifie :</p><ul><li><b>Renommer</b> : cliquez le nom de la photo.</li><li><b>Changer de groupe</b> : modifiez le champ du dessous, ou glissez la carte dans un autre groupe.</li><li><b>Réordonner</b> : glissez la carte, ou ◀ ▶.</li><li><b>Renommer un groupe</b> : cliquez son titre.</li></ul>' },
+    { el: '#sections', demo: 'classer', t: '2. Classer', x: '<p>Les photos sont rangées par groupe (un secteur : Électricité, Charpenterie…). Tout se modifie :</p><ul><li><b>Renommer</b> : cliquez le nom de la photo.</li><li><b>Changer de groupe</b> : modifiez le champ du dessous, ou glissez la carte dans un autre groupe.</li><li><b>Réordonner</b> : glissez la carte, ou ◀ ▶.</li><li><b>Renommer un groupe</b> : cliquez son titre.</li></ul>' },
     { el: '.ginfo', t: 'Le secteur de formation', x: '<p>Chaque groupe appartient à un secteur (Bâtiment et travaux publics, Santé…). Il est souvent deviné d’après le nom ; vérifiez-le.</p><p>Les visiteurs choisissent d’abord un secteur, puis un programme. Vous pouvez aussi écrire un court texte et le lien vers la page du programme.</p>' },
     { el: '#ptools', t: 'L’ordre de la visite', x: '<p>L’ordre compte : c’est la séquence des boutons Précédent et Suivant, et la première photo est le point de départ.</p><ul><li><b>Groupes par secteur</b> : range les groupes dans l’ordre des secteurs du centre.</li><li><b>Groupes A → Z</b> : ordre alphabétique.</li><li><b>Photos A → Z</b> : chaque groupe dans l’ordre des noms de fichiers.</li></ul><p>Ou placez-les à la main, dans l’ordre que vous préférez, avec ↑ ↓ et ◀ ▶.</p>' },
     { el: '#slot-photos', t: '3. Reconnaître', x: '<p>Cliquez une photo pour la voir ici. Glissez dedans pour regarder autour.</p><p>C’est ainsi qu’on reconnaît l’endroit et qu’on devine quelle photo vient <b>à côté</b>, <b>en avant</b> ou <b>en arrière</b>.</p>' },
@@ -554,14 +554,15 @@ const TOURS = {
     { t: 'Le principe du plan', x: '<p>Chaque photo a été prise à un endroit précis. Sur le plan, vous mettez un point à cet endroit.</p><p>Pas besoin d’être précis au centimètre : il faut surtout que les directions soient à peu près justes.</p>' },
     { el: '#planfile-btn', t: 'Le fond du plan (facultatif)', x: '<p>Importez une image du plan de l’école (une capture d’écran suffit). Sans image, un quadrillé fait l’affaire.</p>' },
     { el: '#plan-panel', t: '1. Choisir une photo', x: '<p>Choisissez une photo dans la liste et regardez-la au-dessus pour reconnaître l’endroit.</p>' },
-    { el: '#plan', t: '2. Cliquer sur le plan', x: '<p>Cliquez là où la photo a été prise. La photo suivante est choisie automatiquement.</p><p>Glissez un point pour le déplacer.</p>' },
+    { el: '#plan', demo: 'plan', t: '2. Placer et relier', x: '<p>Cliquez là où la photo a été prise. La photo suivante est choisie automatiquement.</p><p>Glissez un point pour le déplacer.</p>' },
     { el: '#m-link', t: '3. Relier les voisines', x: '<p>Reliez les photos où l’on peut marcher de l’une à l’autre (à côté, en avant, en arrière). Cliquez <b>Relier</b>, puis deux points.</p><p>Chaque lien deviendra une flèche dans la visite.</p>' },
+    { demo: 'formes', t: 'En L, en ligne ou en carré', x: '<p>Les photos n’ont pas besoin d’être prises en carré ou en rang. Une photo peut être derrière l’autre, à côté, ou au bout d’un corridor qui tourne.</p><p>Placez simplement chaque point là où la photo a été prise : les flèches pointeront du bon côté.</p>' },
     { el: '#chain', t: 'Raccourci', x: '<p>Relie d’un coup les photos de chaque groupe, dans l’ordre de l’étape Photos. Ajoutez ensuite les liens entre les groupes (ex. corridor → atelier).</p>' },
   ],
   orient: [
     { t: 'Pourquoi orienter ?', x: '<p>La caméra n’était pas toujours tournée du même côté. Pour que les flèches pointent au bon endroit, il suffit d’<b>un clic par photo</b>.</p>' },
     { el: '#prompt', t: 'La consigne', x: '<p>Elle indique quelle photo voisine chercher. Les pastilles permettent d’en choisir une autre.</p>' },
-    { el: '#slot-orient', t: 'Cliquer', x: '<p>Tournez dans la photo jusqu’à voir l’endroit où était le trépied de la photo voisine (une porte, un passage, un poste de travail), puis cliquez dessus.</p><p>Les flèches de toutes les voisines apparaissent aussitôt.</p>' },
+    { el: '#slot-orient', demo: 'orienter', t: 'Régler la boussole', x: '<p>Tournez dans la photo jusqu’à voir l’endroit où était le trépied de la photo voisine (une porte, un passage, un poste de travail), puis cliquez dessus.</p><p>Les flèches de toutes les voisines apparaissent aussitôt.</p>' },
     { el: '#omini', t: 'Vérifier', x: '<p>Le cône orange doit suivre la direction où vous regardez. Si une flèche est mal placée, recliquez, ou déplacez le point sur le plan.</p>' },
     { el: '#onext', t: 'Photo suivante', x: '<p>Passez à la prochaine photo à orienter. La barre de progression montre ce qui reste.</p>' },
   ],
@@ -576,13 +577,21 @@ const TOURS = {
     { el: '#zip-box', t: 'Sans jeton', x: '<p>Téléchargez le paquet et remettez-le à l’administrateur du site.</p>' },
   ],
 };
-let tour = null;
+let tour = null, tourDemo = null;
 const tourEl = $('#tour'), hole = $('#tour-hole'), box = $('#tour-box');
 function runTour(steps) { tour = { steps, i: 0 }; tourEl.classList.add('on'); showStep(); }
-function endTour() { tourEl.classList.remove('on'); const then = tour?.then; tour = null; then && then(); }
+function endTour() { tourDemo && tourDemo.stop(); tourDemo = null; tourEl.classList.remove('on'); const then = tour?.then; tour = null; then && then(); }
 function showStep() {
   const s = tour.steps[tour.i], el = s.el && $(s.el), vis = el && el.offsetParent !== null && el.getBoundingClientRect().width > 0;
-  $('#tour-t').textContent = s.t; $('#tour-x').innerHTML = s.x;
+  $('#tour-t').textContent = s.t;
+  tourDemo && tourDemo.stop(); tourDemo = null;
+  const demo = s.demo && window.Demo;
+  box.classList.toggle('wide', !!demo);
+  if (demo) {
+    $('#tour-x').innerHTML = `<div class="tdemo"></div><details class="tx"${Demo.texte() ? ' open' : ''}><summary>Lire l’explication</summary>${s.x}</details>`;
+    tourDemo = Demo.mount($('#tour-x .tdemo'), s.demo, { texte: Demo.texte() });
+    $('#tour-x details').addEventListener('toggle', e => { Demo.setTexte(e.target.open); $('#tour-x .tdemo').classList.toggle('dm-text', e.target.open); requestAnimationFrame(() => place(vis ? el : null)); });
+  } else $('#tour-x').innerHTML = s.x;
   $('#tour-c').textContent = `${tour.i + 1} / ${tour.steps.length}`;
   $('#tour-p').disabled = tour.i === 0; $('#tour-n').textContent = tour.i === tour.steps.length - 1 ? 'Terminer' : 'Suivant';
   if (vis) el.scrollIntoView({ block: 'center', behavior: 'instant' });
