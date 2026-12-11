@@ -30,7 +30,18 @@ window.V360 = (() => {
       }
       return n ? Math.atan2(s, c) : null;
     }
-    return { P, placed, bearing, nbrs, offset };
+    // où se trouve la voisine n dans la photo p : le clic fait dans la photo d'abord, sinon le plan
+    function spotLon(p, n) {
+      const y = n.l[n.side]; if (y != null) return y;
+      const o = offset(p); return o != null && placed(n.q) ? wrapA(bearing(p, n.q) - o) : null;
+    }
+    const spots = p => nbrs(p).map(n => ({ n, q: n.q, lon: spotLon(p, n), direct: n.l[n.side] != null })).filter(s => s.lon != null);
+    // regard en arrivant dans q depuis p : dos à l'endroit d'où l'on vient
+    function arrive(p, q) {
+      const back = nbrs(q).find(m => m.q.id === p.id), y = back && spotLon(q, back);
+      return y != null ? wrapA(y + Math.PI) : null;
+    }
+    return { P, placed, bearing, nbrs, offset, spotLon, spots, arrive };
   }
 
   /* Visionneuse. srcOf(photo) renvoie un Blob ou une URL. */
@@ -115,7 +126,7 @@ gl_FragColor=texture2D(t,vec2(lon/6.2831853+.5,.5-lat/3.1415927));}`));
     });
     el.addEventListener('pointerup', e => {
       if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
-      if (drag && !drag.moved && st.ok && st.onPick) { const r = cv.getBoundingClientRect(); st.onPick(pick(e.clientX - r.left, e.clientY - r.top)); }
+      if (drag && !drag.moved && st.ok && st.onPick) { const r = cv.getBoundingClientRect(); st.onPick({ ...pick(e.clientX - r.left, e.clientY - r.top), cx: e.clientX, cy: e.clientY }); }
       drag = null;
     });
     el.addEventListener('pointercancel', e => { pts.delete(e.pointerId); drag = null; });
@@ -177,6 +188,7 @@ gl_FragColor=texture2D(t,vec2(lon/6.2831853+.5,.5-lat/3.1415927));}`));
     }
     return { el, st, show, setSpots, draw, snapshot: () => { frame(performance.now()); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; try { c.getContext('2d').drawImage(cv, 0, 0); } catch (_) {} return c; },
       prefetch: p => p && source(p).catch(() => {}), turn: d => { st.yaw = wrapA(st.yaw + d); draw(); }, zoom, forget: id => cache.delete(id),
+      pickAt: (x, y) => { const r = cv.getBoundingClientRect(); return pick(x - r.left, y - r.top); },
       mount: slot => { if (el.parentNode !== slot) slot.prepend(el); draw(); } };
   }
 

@@ -327,7 +327,7 @@ SCENES.orienter.run = async A => {
 };
 
 /* ---------- fenêtre « Voir comment » ---------- */
-const TITLES = { importer: 'Importer les photos', classer: 'Renommer, regrouper, ordonner', plan: 'Placer et relier sur le plan', formes: 'En L, en ligne ou en carré', orienter: 'Régler la boussole d’une photo' };
+const TITLES = { importer: 'Importer les photos', classer: 'Renommer, regrouper, ordonner', plan: 'Placer et relier sur le plan', formes: 'En L, en ligne ou en carré', orienter: 'Poser une flèche dans la photo' };
 let dlg, ctl;
 function open(name) {
   if (!dlg) {

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Éditeur de visite 360</title>
-<meta name="claude:search" content="Éditeur pour assembler une visite virtuelle à partir de photos 360. Un guide pas à pas fait clignoter l'action à faire dans chaque étape : importer et classer les photos par groupe, les placer sur un plan, cliquer une fois dans chaque photo pour l'orienter, prévisualiser, puis publier sur le site web.">
+<meta name="claude:search" content="Éditeur pour assembler une visite virtuelle à partir de photos 360. Un guide pas à pas fait clignoter l'action à faire dans chaque étape : importer et classer les photos par groupe, les relier en cliquant dans chaque photo là où l'on voit la voisine, les placer sur un plan facultatif, prévisualiser, puis publier sur le site web.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Encode+Sans+Condensed:wght@600;700;800&family=Encode+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/theme.css?v=20">
+<link rel="stylesheet" href="assets/theme.css?v=21">
 <style>
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:8px max(3vw,14px);background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
 .steps{display:flex;flex-wrap:wrap;gap:4px}
@@ -243,6 +243,30 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 #coach .demo-btn{color:var(--bg);padding:0}
 #coach .coff{display:block;border:0;background:none;color:inherit;opacity:.8;text-decoration:underline;cursor:pointer;font-size:13px;padding:6px 0 2px;min-height:32px;text-align:left}
 #coach .coff[hidden]{display:none}
+
+/* étape Relier */
+.cols3.rel{grid-template-columns:220px minmax(0,1fr) 280px}
+.olist button .nl{margin-left:auto;font-size:12px;font-weight:700;color:var(--muted,#777)}
+.olist button.none::before{background:var(--acc)}
+#olinks .lk{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid var(--line);font-size:14.5px}
+#olinks .lk:first-child{border-top:0}
+#olinks .lk b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#olinks .st{font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--grid)}
+#olinks .st.ok{background:color-mix(in srgb,var(--ok) 22%,transparent)}
+#olinks button{border:1px solid var(--line);background:var(--paper);border-radius:7px;min-height:30px;padding:0 8px;cursor:pointer;font:inherit;font-size:13px}
+#ostrip{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:46vh;overflow:auto}
+#ostrip .sech{grid-column:1/-1;margin:6px 0 0;font-size:12px;font-weight:800;text-transform:uppercase;opacity:.7}
+.th{display:flex;flex-direction:column;border:2px solid var(--line);border-radius:8px;overflow:hidden;background:var(--paper);padding:0;cursor:grab;font:inherit;font-size:12.5px;text-align:left}
+.th img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block;pointer-events:none}
+.th span{padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th.lk{border-color:var(--ok)}.th:hover{border-color:var(--acc)}
+#slot-orient.dropok{outline:4px solid var(--acc);outline-offset:-4px}
+#pickmenu{position:fixed;z-index:60;width:340px;max-height:70vh;overflow:auto;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgb(0 0 0/.35);padding:10px}
+#pickmenu h4{margin:0 0 8px;font-size:15px}
+#pickmenu .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#pickmenu .sech{grid-column:1/-1;margin:6px 0 0;font-size:12px;font-weight:800;text-transform:uppercase;opacity:.7}
+#pickmenu .th{cursor:pointer}
+#pickmenu .x{float:right;border:0;background:none;font-size:18px;cursor:pointer;line-height:1}
 </style>
 </head>
 <body>
@@ -255,14 +279,14 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 <header class="top">
   <nav class="steps" id="steps" aria-label="Étapes">
     <button data-v="photos"><b class="sn">1</b>Photos <i id="c-photos">0</i></button>
-    <button data-v="plan"><b class="sn">2</b>Plan <i id="c-plan">0</i></button>
-    <button data-v="orient"><b class="sn">3</b>Orienter <i id="c-orient">0</i></button>
+    <button data-v="orient"><b class="sn">2</b>Relier <i id="c-orient">0</i></button>
+    <button data-v="plan"><b class="sn">3</b>Plan <i id="c-plan">0</i></button>
     <button data-v="apercu"><b class="sn">4</b>Aperçu</button>
     <button data-v="publier"><b class="sn">5</b>Publier</button>
   </nav>
   <span class="save" id="save"></span>
   <!-- VERSION : à changer à chaque mise à jour de l'éditeur (à retirer à la fin du projet) -->
-  <span class="ver" title="Version de l’éditeur (11 décembre 2026)">Version 20</span>
+  <span class="ver" title="Version de l’éditeur (11 décembre 2026)">Version 21</span>
   <button class="btn sm" id="help" title="Afficher l’aide de cette étape">? Aide</button>
 </header>
 
@@ -301,7 +325,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 </section>
 
 <section class="view" id="v-plan">
-  <p class="lead slim"><b>Étape 2 — Plan.</b> Dessinez le lieu si vous voulez, ① placez chaque photo là où elle a été prise, puis ② reliez les voisines.</p>
+  <p class="lead slim"><b>Étape 3 — Plan (facultatif).</b> Il sert seulement à la petite carte de la visite : importez le plan de l’école, puis glissez chaque photo à peu près à sa place.</p>
   <div class="cols">
     <div class="sticky">
       <div class="panel ptools">
@@ -338,10 +362,10 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 </section>
 
 <section class="view" id="v-orient">
-  <p class="lead"><b>Étape 3 — Orienter.</b> La caméra n'était pas toujours tournée du même côté. On marche d’une photo à l’autre : dans la photo 1, cliquez où se trouve la photo 2 ; rendu à la photo 2, cliquez où se trouve la photo 1, puis la suivante. Les photos prises avec la boussole sont déjà orientées.</p>
-  <div class="cols3">
+  <p class="lead slim"><b>Étape 2 — Relier.</b> Dans la photo, cliquez où vous voyez l’endroit d’une autre photo (une porte, un corridor, le trépied), puis choisissez cette photo : la flèche se pose là.</p>
+  <div class="cols3 rel">
     <div class="panel olist">
-      <h3>Progression</h3>
+      <h3>Photos</h3>
       <div class="bar"><div id="obar"></div></div>
       <p class="hint" id="otxt" style="margin:0 0 8px"></p>
       <div id="olist"></div>
@@ -350,19 +374,21 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
       <div class="prompt" id="prompt"></div>
       <div class="vslot" id="slot-orient"></div>
       <div class="navrow">
-        <button class="btn" id="oprev">← Précédente</button>
-        <button class="btn pri" id="onext">Suivante →</button>
-        <button class="btn" id="oclear">Effacer les clics de cette photo</button>
+        <button class="btn" id="oundo" disabled title="Ctrl+Z">↶ Annuler</button>
+        <button class="btn" id="oskip" hidden>Je ne la vois pas : passer</button>
         <button class="demo-btn" data-demo="orienter">Voir comment</button>
       </div>
     </div>
     <div class="panel sticky">
-      <h3>Sur le plan</h3>
-      <p class="hint">Le cône orange montre où vous regardez. Après votre clic, il doit suivre la bonne direction quand vous tournez.</p>
-      <div class="planbox mini" id="omini" style="margin-top:10px"></div>
+      <h3>Flèches de cette photo</h3>
+      <div id="olinks"></div>
+      <h3 style="margin-top:16px">Autres photos</h3>
+      <p class="hint" style="margin:0 0 8px">Glissez une photo dans la vue, là où on la voit. Ou cliquez dans la vue, puis choisissez.</p>
+      <div id="ostrip"></div>
     </div>
   </div>
 </section>
+<div id="pickmenu" role="dialog" aria-label="Quelle photo voyez-vous là ?" hidden></div>
 
 <section class="view" id="v-apercu">
   <div class="vtop">
@@ -434,9 +460,9 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   <button class="coff" id="coach-off">Je n’ai plus besoin d’aide pour cette étape</button>
 </div>
 
-<script src="assets/catalogue.js?v=20"></script>
-<script src="assets/v360.js?v=20"></script>
-<script src="assets/demos.js?v=20"></script>
-<script src="assets/editeur.js?v=20"></script>
+<script src="assets/catalogue.js?v=21"></script>
+<script src="assets/v360.js?v=21"></script>
+<script src="assets/demos.js?v=21"></script>
+<script src="assets/editeur.js?v=21"></script>
 </body>
 </html>

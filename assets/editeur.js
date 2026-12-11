@@ -11,7 +11,7 @@ const store = {
 
 /* ---------- état ---------- */
 const S = { north: 0, pz: 1, photos: [], links: [], sketch: [], draft: null, planBlob: null, planURL: null, planA: 4 / 3, title: '', empties: [], ginfo: {}, site: {},
-  sel: null, view: 'photos', mode: 'move', from: null, oSel: null, oTarget: null, vCur: null };
+  sel: null, view: 'photos', mode: 'move', from: null, oSel: null, oBack: null, oYaw: null, oMsg: '', vCur: null };
 const G = geo(S);
 const { P, placed, bearing, nbrs, offset } = G;
 const sortPhotos = () => S.photos.sort((a, b) => (!!a.demo - !!b.demo) || a.order - b.order);   // les exemples restent à la fin
@@ -100,7 +100,7 @@ async function importFiles(files) {
   }
   sortPhotos(); renumber();
   const nb = S.photos.slice(-files.length).filter(p => p.head != null && !p.demo).length;
-  $('#imp').textContent = `${files.length - bad.length} photo(s) importée(s).` + (nb ? ` Boussole lue dans ${nb} photo(s) : elles sont déjà orientées.` : ' Aucune boussole dans ces photos : on les orientera à l’étape 3.') + (bad.length ? ` À vérifier (pas au format 360 2:1, ou illisible) : ${bad.join(', ')}` : '');
+  $('#imp').textContent = `${files.length - bad.length} photo(s) importée(s).` + (nb ? ` Boussole lue dans ${nb} photo(s).` : '') + (bad.length ? ` À vérifier (pas au format 360 2:1, ou illisible) : ${bad.join(', ')}` : '');
   if (!S.sel && S.photos[0]) S.sel = S.photos[0].id;
   S.empties = S.empties.filter(g => !S.photos.some(p => p.sector === g));
   saveMeta(); render();
@@ -200,7 +200,7 @@ function renderPhotos() {
       </div>
       <div class="grid">${ps.length ? ps.map((p, i) => `
         <div class="card${p.id === S.sel ? ' sel' : ''}" draggable="true" data-id="${p.id}">
-          <div class="badges">${p.demo ? '<span class="ex">exemple</span>' : ''}${placed(p) ? '<span>placée</span>' : ''}${offset(p) != null ? '<span class="ok">orientée</span>' : ''}</div>
+          <div class="badges">${p.demo ? '<span class="ex">exemple</span>' : ''}${placed(p) ? '<span>placée</span>' : ''}${isDone(p) ? '<span class="ok">reliée</span>' : ''}</div>
           <img src="${p.thumbURL}" alt="Aperçu de ${esc(p.name)}" draggable="false">
           <input class="fld nm" value="${esc(p.name)}" data-name="${p.id}" aria-label="Nom de la photo">
           <input class="fld" list="secl" value="${esc(p.sector)}" data-sec="${p.id}" aria-label="Groupe de ${esc(p.name)}">
@@ -333,7 +333,7 @@ function undo() {
   const u = undoStack.pop(); if (!u) return;
   for (const [id, x, y] of u.pos) { const p = P(id); if (p) { p.x = x; p.y = y; } }
   S.links = u.links.filter(l => P(l.a) && P(l.b)); S.from = null; S.sketch = u.sketch || S.sketch; S.draft = null;
-  saveMeta(); renderPlan(); renderNav();
+  saveMeta(); render();
 }
 function unplace(id) {
   const p = P(id); if (!placed(p)) return;
@@ -414,6 +414,7 @@ $('#replan').addEventListener('click', e => {
 });
 // Suppr / Retour arrière : retirer le point choisi ; Ctrl+Z : annuler
 addEventListener('keydown', e => {
+  if (S.view === 'orient' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.target.closest('input, textarea')) { e.preventDefault(); undo(); return; }
   if (S.view !== 'plan' || e.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
   if ((e.key === 'Delete' || e.key === 'Backspace') && S.selLink) { e.preventDefault(); delLink(S.selLink); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && placed(P(S.sel))) { e.preventDefault(); unplace(S.sel); }
@@ -675,56 +676,126 @@ planBox.addEventListener('pointerup', e => {
   S.sel = id; renderPlan(); renderNav();
 });
 
-/* ---------- étape Orienter ---------- */
-const oList = () => S.photos.filter(p => placed(p) && nbrs(p).some(n => placed(n.q)));
-const isDone = p => offset(p) != null;
-function renderOrient() {
-  coachSoon();
-  V.mount($('#slot-orient')); const list = oList();
-  if (!list.find(p => p.id === S.oSel)) S.oSel = (list.find(p => !isDone(p)) || list[0])?.id || null;
-  const p = P(S.oSel), done = list.filter(isDone).length;
-  $('#obar').style.width = (list.length ? done / list.length * 100 : 0) + '%';
-  $('#otxt').textContent = `${done} / ${list.length} photos orientées`;
-  $('#olist').innerHTML = groups(list).map(([g, ps]) => `<p class="sech">${esc(g)}</p>` + ps.map(q => `<button class="${q.id === S.oSel ? 'sel' : ''}${isDone(q) ? ' done' : ''}" data-id="${q.id}">${esc(q.name)}</button>`).join('')).join('') ||
-    '<p class="hint">Placez des photos sur le plan et reliez-les d’abord.</p>';
-  if (!p) {
-    $('#prompt').innerHTML = 'Rien à orienter pour l’instant : placez et reliez des photos à l’étape Plan.';
-    V.show(null); V.setSpots([]); V.st.onPick = null; planHTML($('#omini'), S, S.planURL, {}); return;
-  }
-  const ns = nbrsSorted(p).filter(n => placed(n.q));
-  if (!ns.find(n => n.q.id === S.oTarget)) S.oTarget = (ns.find(n => n.l[n.side] == null) || ns[0]).q.id;
-  const t = P(S.oTarget);
-  $('#prompt').innerHTML = `Vous êtes à « ${esc(p.name)} ». Cliquez à l’endroit où se trouve <b>${esc(t.name)}</b> (là où le trépied était placé). Ensuite, on passe à « ${esc(t.name)} » et on regarde d’où l’on vient.` +
-    (isDone(p) ? '<br><span style="opacity:.85">Photo orientée ✓ Les flèches doivent pointer vers les bonnes photos ; sinon, recliquez ou corrigez le plan.</span>' : '') +
-    `<div class="chips">${ns.map(n => `<button class="chip${n.q.id === S.oTarget ? ' sel' : ''}${n.l[n.side] != null ? ' done' : ''}" data-t="${n.q.id}">${esc(n.q.name)}</button>`).join('')}</div>`;
-  const o = offset(p); V.show(p);
-  V.setSpots(o == null ? [] : ns.map(n => ({ lon: bearing(p, n.q) - o, lat: -.28, label: n.q.name, ghost: true })));
-  V.st.onSpot = null;
-  V.st.onPick = ({ lon }) => {
-    const n = ns.find(n => n.q.id === S.oTarget); if (!n) return;
-    n.l[n.side] = lon; p.h = null; p.hm = true; saveMeta();
-    // on marche d'une photo à l'autre : rendu chez la voisine, on regarde d'où l'on vient, puis la suivante
-    const t = n.q, back = nbrs(t).find(m => m.q.id === p.id);
-    const nextOf = q => nbrsSorted(q).find(m => placed(m.q) && m.l[m.side] == null);
-    if (back && back.l[back.side] == null) { S.oSel = t.id; S.oTarget = p.id; }
-    else { const nx = nextOf(p); if (nx) S.oTarget = nx.q.id; else { const tn = nextOf(t); if (tn) { S.oSel = t.id; S.oTarget = tn.q.id; } } }
-    renderOrient(); renderNav();
-  };
-  planHTML($('#omini'), S, S.planURL, { sel: p.id, nb: ns.map(n => n.q.id), cone: o != null ? V.st.yaw + o : null });
-  V.st.onView = o != null ? (y => setCone($('#omini'), y + o)) : null;
-  ns.forEach(n => V.prefetch(n.q));
+/* ---------- étape Relier ---------- */
+/* étape Relier : on relie les photos directement dans la photo.
+   Dans la photo p, un clic là où l'on voit l'endroit de la photo q pose la flèche p → q (link.ya ou link.yb).
+   L'éditeur va ensuite dans q et demande où est p (S.oBack), pour la flèche du retour. */
+const oList = () => S.photos;
+const linkOf = (a, b) => S.links.find(l => (l.a === a && l.b === b) || (l.a === b && l.b === a));
+const sideOf = (l, id) => l.a === id ? 'ya' : 'yb';
+const isDone = p => { const ns = nbrs(p); return ns.length > 0 && ns.every(n => G.spotLon(p, n) != null); };
+function setArrow(p, q, lon) {
+  snap();
+  let l = linkOf(p.id, q.id); if (!l) { l = { a: p.id, b: q.id, ya: null, yb: null }; S.links.push(l); }
+  l[sideOf(l, p.id)] = lon; saveMeta();
+  return l;
 }
-$('#prompt').addEventListener('click', e => { const c = e.target.closest('[data-t]'); if (c) { S.oTarget = c.dataset.t; renderOrient(); } });
-$('#olist').addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) { S.oSel = c.dataset.id; S.oTarget = null; renderOrient(); } });
-$('#omini').addEventListener('click', e => { const c = e.target.closest('.dot'); if (c && oList().some(p => p.id === c.dataset.id)) { S.oSel = c.dataset.id; S.oTarget = null; renderOrient(); } });
-const ostep = d => { const l = oList(); if (!l.length) return; const i = l.findIndex(p => p.id === S.oSel); S.oSel = l[(i + d + l.length) % l.length].id; S.oTarget = null; renderOrient(); };
-$('#oprev').addEventListener('click', () => ostep(-1));
-$('#onext').addEventListener('click', () => {
-  const l = oList(), i = l.findIndex(p => p.id === S.oSel);
-  const nx = l.slice(i + 1).concat(l.slice(0, i)).find(p => !isDone(p));
-  if (nx) { S.oSel = nx.id; S.oTarget = null; renderOrient(); } else ostep(1);
+// après une flèche p → q : on va dans q pour la flèche du retour, si elle manque
+function afterArrow(p, q) {
+  const l = linkOf(p.id, q.id);
+  if (l[sideOf(l, q.id)] == null) { S.oSel = q.id; S.oBack = p.id; S.oYaw = null; S.oMsg = `Flèche vers « ${q.name} » posée. Vous voici dans « ${q.name} ».`; }
+  else S.oMsg = `Flèche vers « ${q.name} » posée.`;
+  renderOrient(); renderNav();
+}
+const thumb = (q, extra = '') => `<button class="th${extra}" data-id="${q.id}" draggable="true" title="${esc(q.sector)}"><img src="${q.thumbURL}" alt=""><span>${esc(q.name)}</span></button>`;
+function candidates(p) {
+  const others = S.photos.filter(q => q.id !== p.id && !!q.demo === !!p.demo);
+  const same = others.filter(q => q.sector === p.sector), rest = others.filter(q => q.sector !== p.sector);
+  return { same, rest };
+}
+function candHTML(p) {
+  const { same, rest } = candidates(p), mk = q => thumb(q, linkOf(p.id, q.id) ? ' lk' : '');
+  return (same.length ? `<p class="sech">${esc(p.sector)}</p>` + same.map(mk).join('') : '') +
+    (rest.length ? `<p class="sech">Autres groupes</p>` + rest.map(mk).join('') : '');
+}
+function renderOrient() {
+  coachSoon(); closePick();
+  V.mount($('#slot-orient'));
+  if (!P(S.oSel)) S.oSel = (S.photos.find(p => !nbrs(p).length) || S.photos[0])?.id || null;
+  const p = P(S.oSel);
+  const list = S.photos, done = list.filter(isDone).length;
+  $('#obar').style.width = (list.length ? done / list.length * 100 : 0) + '%';
+  $('#otxt').textContent = `${done} / ${list.length} photos reliées`;
+  $('#olist').innerHTML = groups(list).map(([g, ps]) => `<p class="sech">${esc(g)}</p>` + ps.map(q => {
+    const n = nbrs(q).length;
+    return `<button class="${q.id === S.oSel ? 'sel' : ''}${isDone(q) ? ' done' : n ? '' : ' none'}" data-id="${q.id}">${esc(q.name)}<span class="nl">${n ? n + ' ➜' : ''}</span></button>`;
+  }).join('')).join('') || '<p class="hint">Importez d’abord des photos à l’étape 1.</p>';
+  $('#oundo').disabled = !undoStack.length;
+  if (!p) { $('#prompt').innerHTML = 'Importez d’abord des photos à l’étape 1.'; V.show(null); V.setSpots([]); V.st.onPick = null; $('#olinks').innerHTML = ''; $('#ostrip').innerHTML = ''; return; }
+  if (S.oBack && !P(S.oBack)) S.oBack = null;
+  const back = P(S.oBack), msg = S.oMsg ? esc(S.oMsg) + '<br>' : ''; S.oMsg = '';
+  $('#prompt').innerHTML = back
+    ? `${msg}Tournez dans la photo et <b>cliquez où se trouve « ${esc(back.name)} »</b>, l’endroit d’où vous venez.`
+    : `${msg}Vous êtes dans <b>« ${esc(p.name)} »</b>. Tournez dans la photo. Quand vous voyez l’endroit d’une autre photo (une porte, un corridor, le trépied), <b>cliquez dessus</b>, puis choisissez la photo. Cliquez une flèche pour y aller.`;
+  $('#oskip').hidden = !back;
+  V.show(p, S.oYaw ?? undefined); S.oYaw = null;
+  const sp = G.spots(p);
+  V.setSpots(sp.map(s => ({ lon: s.lon, lat: -.28, label: s.q.name, id: s.q.id, ghost: !s.direct })));
+  V.st.onSpot = s => { const q = P(s.id); walkTo(p, q); };
+  V.st.onPick = ({ lon, cx, cy }) => {
+    if (back) { setArrow(p, back, lon); S.oBack = null; S.oMsg = `Flèche vers « ${back.name} » posée. Continuez : cherchez la prochaine photo.`; renderOrient(); renderNav(); return; }
+    openPick(p, lon, cx, cy);
+  };
+  // flèches de cette photo
+  const ns = nbrsSorted(p);
+  $('#olinks').innerHTML = ns.length ? ns.map(n => {
+    const has = n.l[n.side] != null;
+    return `<div class="lk" data-id="${n.q.id}"><b title="${esc(n.q.name)}">${esc(n.q.name)}</b><span class="st${has ? ' ok' : ''}">${has ? 'posée ✓' : 'à poser'}</span>` +
+      `<button data-act="go" title="Aller dans cette photo">Aller</button><button data-act="re" title="Cliquer de nouveau dans la vue où on la voit">Replacer</button><button data-act="del" title="Effacer ce lien (dans les deux sens)">✕</button></div>`;
+  }).join('') : '<p class="hint">Aucune flèche pour l’instant.</p>';
+  $('#ostrip').innerHTML = candHTML(p);
+  sp.forEach(s => V.prefetch(s.q));
+}
+function walkTo(p, q) {
+  const l = linkOf(p.id, q.id);
+  S.oSel = q.id; S.oYaw = G.arrive(p, q);
+  if (l && l[sideOf(l, q.id)] == null) S.oBack = p.id; else S.oBack = null;
+  renderOrient();
+}
+/* petite fenêtre « Quelle photo voyez-vous là ? » */
+let pick = null;
+function openPick(p, lon, cx, cy) {
+  pick = { p, lon };
+  const m = $('#pickmenu');
+  m.innerHTML = `<button class="x" aria-label="Fermer">✕</button><h4>Quelle photo voyez-vous là ?</h4><div class="grid">${candHTML(p)}</div>`;
+  m.hidden = false;
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(innerWidth - w - 8, cx + 14)) + 'px';
+  m.style.top = Math.max(8, Math.min(innerHeight - h - 8, cy - 40)) + 'px';
+}
+function closePick() { pick = null; const m = $('#pickmenu'); if (m) m.hidden = true; }
+$('#pickmenu').addEventListener('click', e => {
+  if (e.target.closest('.x')) return closePick();
+  const b = e.target.closest('.th'); if (!b || !pick) return;
+  const { p, lon } = pick, q = P(b.dataset.id); closePick();
+  setArrow(p, q, lon); afterArrow(p, q);
 });
-$('#oclear').addEventListener('click', () => { const p = P(S.oSel); if (!p) return; for (const n of nbrs(p)) n.l[n.side] = null; p.hm = false; p.h = p.head != null ? wrapA(p.head - S.north) : null; saveMeta(); renderOrient(); renderNav(); });
+document.addEventListener('pointerdown', e => { if (pick && !e.target.closest('#pickmenu') && !e.target.closest('#slot-orient canvas')) closePick(); }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && pick) closePick(); });
+// glisser une photo dans la vue
+$('#ostrip').addEventListener('dragstart', e => { const b = e.target.closest('.th'); if (b) e.dataTransfer.setData('text/v360-photo', b.dataset.id); });
+$('#ostrip').addEventListener('click', e => {
+  const b = e.target.closest('.th'); if (!b) return;
+  S.oMsg = 'Pour poser une flèche : glissez la photo dans la vue, là où on la voit. Ou cliquez dans la vue, puis choisissez-la.'; renderOrient();
+});
+const oslot = $('#slot-orient');
+oslot.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('text/v360-photo')) { e.preventDefault(); oslot.classList.add('dropok'); } });
+oslot.addEventListener('dragleave', () => oslot.classList.remove('dropok'));
+oslot.addEventListener('drop', e => {
+  oslot.classList.remove('dropok');
+  const id = e.dataTransfer.getData('text/v360-photo'), p = P(S.oSel), q = P(id); if (!p || !q || p.id === q.id) return;
+  e.preventDefault(); setArrow(p, q, V.pickAt(e.clientX, e.clientY).lon); afterArrow(p, q);
+});
+$('#olinks').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const p = P(S.oSel), q = P(b.closest('.lk').dataset.id), l = linkOf(p.id, q.id);
+  if (b.dataset.act === 'go') walkTo(p, q);
+  else if (b.dataset.act === 're') { S.oBack = q.id; S.oMsg = `On replace la flèche vers « ${q.name} ».`; renderOrient(); }
+  else if (b.dataset.act === 'del') { snap(); S.links.splice(S.links.indexOf(l), 1); saveMeta(); S.oMsg = `Le lien entre « ${p.name} » et « ${q.name} » est effacé (dans les deux sens). Annuler le remet.`; renderOrient(); renderNav(); }
+});
+$('#olist').addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) { S.oSel = c.dataset.id; S.oBack = null; renderOrient(); } });
+$('#oskip').addEventListener('click', () => { S.oBack = null; S.oMsg = 'D’accord : pas de flèche de retour ici.'; renderOrient(); });
+$('#oundo').addEventListener('click', () => undo());
 
 /* ---------- étape Aperçu ---------- */
 function renderApercu() {
@@ -734,20 +805,20 @@ function renderApercu() {
   if (!pool.includes(P(S.vCur))) S.vCur = pool[0]?.id || null;
   $('#jump').innerHTML = groups(pool).map(([g, l]) => `<optgroup label="${esc(g)}">${l.map(p => `<option value="${p.id}"${p.id === S.vCur ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>`).join('');
   const missing = ps.filter(p => nbrs(p).length && !isDone(p)).length;
-  $('#vwarn').textContent = !S.photos.length ? 'Aucune photo.' : missing ? `${missing} photo(s) pas encore orientée(s) : leurs flèches peuvent pointer au mauvais endroit.` : 'Voici ce que les visiteurs verront.';
+  $('#vwarn').textContent = !S.photos.length ? 'Aucune photo.' : missing ? `${missing} photo(s) avec une flèche pas encore posée : retournez à l’étape 2, Relier.` : 'Voici ce que les visiteurs verront.';
   goTo(S.vCur, null);
 }
 function goTo(id, yaw) {
   const p = P(id); S.vCur = id; $('#jump').value = id || ''; V.show(p || null, yaw); V.st.onPick = null;
   const mm = $('#vmini');
   if (!p) { V.setSpots([]); mm.style.display = 'none'; return; }
-  const o = offset(p) ?? 0, ns = placed(p) ? nbrsSorted(p).filter(n => placed(n.q)) : [];
-  V.setSpots(ns.map(n => ({ lon: bearing(p, n.q) - o, lat: -.28, label: n.q.name, id: n.q.id })));
-  V.st.onSpot = s => { const q = P(s.id); C.tried = true; goTo(q.id, wrapA(bearing(p, q) - (offset(q) ?? 0))); coachSoon(); };
+  const o = offset(p), sp = G.spots(p);
+  V.setSpots(sp.map(s => ({ lon: s.lon, lat: -.28, label: s.q.name, id: s.q.id })));
+  V.st.onSpot = s => { const q = P(s.id); C.tried = true; goTo(q.id, G.arrive(p, q)); coachSoon(); };
   mm.style.display = placed(p) ? '' : 'none';
-  planHTML(mm, S, S.planURL, { sel: p.id, nb: ns.map(n => n.q.id), cone: V.st.yaw + o });
-  V.st.onView = y => setCone(mm, y + o);
-  ns.forEach(n => V.prefetch(n.q));
+  planHTML(mm, S, S.planURL, { sel: p.id, nb: sp.map(s => s.q.id), cone: o != null ? V.st.yaw + o : null });
+  V.st.onView = o != null ? (y => setCone(mm, y + o)) : null;
+  sp.forEach(s => V.prefetch(s.q));
 }
 $('#jump').addEventListener('change', e => goTo(e.target.value, null));
 $('#vmini').addEventListener('click', e => { const c = e.target.closest('.dot'); if (c) goTo(c.dataset.id, null); });
@@ -764,13 +835,13 @@ function renderPublier() {
   for (const k of ['intro', 'photosDate', 'adresse', 'tel', 'web']) { const el = $('#site-' + k); if (el) el.value = S.site[k] ?? (k === 'photosDate' ? '' : CFP.infos[k]); }
   if (!$('#repo').value) $('#repo').value = store.get('v360-repo') || ghRepoDefault();
   if (!$('#token').value) { let t = store.get('v360-token') || ''; if (!t) try { t = sessionStorage.getItem('v360-token') || ''; } catch (_) {} $('#token').value = t; $('#remember').checked = !!store.get('v360-token'); }
-  const ps = pub(), nEx = S.photos.length - ps.length, pl = ps.filter(placed), ol = oList().filter(p => !p.demo), notOr = ol.filter(p => !isDone(p)), lonely = pl.filter(p => !nbrs(p).length), nLinks = tourJSON().links.length;
+  const ps = pub(), nEx = S.photos.length - ps.length, pl = ps.filter(placed), ol = ps.filter(p => nbrs(p).length), notOr = ol.filter(p => !isDone(p)), lonely = ps.filter(p => !nbrs(p).length), nLinks = tourJSON().links.length;
   const items = [
     [ps.length > 0, ps.length ? `${ps.length} photo(s) dans ${groups(ps).length} groupe(s)` : 'Aucune photo importée'],
-    [pl.length === ps.length && ps.length > 0, `${pl.length} / ${ps.length} photo(s) placée(s) sur le plan`],
     [nLinks > 0, `${nLinks} lien(s) entre les photos`],
-    [!notOr.length && ol.length > 0, notOr.length ? `${notOr.length} photo(s) pas encore orientée(s) : ${notOr.slice(0, 4).map(p => p.name).join(', ')}${notOr.length > 4 ? '…' : ''}` : 'Toutes les photos reliées sont orientées'],
-    [!lonely.length, lonely.length ? `${lonely.length} photo(s) sans lien (on ne peut pas s’y rendre avec une flèche) : ${lonely.slice(0, 4).map(p => p.name).join(', ')}` : 'Chaque photo placée a au moins un lien'],
+    [true, pl.length ? `${pl.length} / ${ps.length} photo(s) sur le plan (facultatif : il sert à la petite carte)` : 'Pas de plan : la visite n’aura pas de petite carte (facultatif)'],
+    [!notOr.length && ol.length > 0, notOr.length ? `${notOr.length} photo(s) avec une flèche à poser : ${notOr.slice(0, 4).map(p => p.name).join(', ')}${notOr.length > 4 ? '…' : ''}` : 'Toutes les flèches sont posées'],
+    [!lonely.length, lonely.length ? `${lonely.length} photo(s) sans lien (on ne peut pas s’y rendre avec une flèche) : ${lonely.slice(0, 4).map(p => p.name).join(', ')}` : 'Chaque photo a au moins un lien'],
     [!groups(ps).some(([g]) => !gi(g).secteur), (() => { const m = groups(ps).filter(([g]) => !gi(g).secteur).map(([g]) => g); return m.length ? `Groupe(s) sans secteur de formation : ${m.join(', ')}` : 'Chaque groupe a son secteur de formation'; })()],
     [true, ps[0] ? `La visite commence par « ${ps[0].name} » (la première photo du premier groupe)` : 'Point de départ : la première photo'],
     ...(nEx ? [[true, `${nEx} photo(s) d’exemple : elles ne seront pas publiées`]] : []),
@@ -882,7 +953,7 @@ $('#zip-btn').addEventListener('click', async e => {
    Un mot de bienvenue présente le menu 1 à 5. Ensuite, dans chaque étape, une seule chose clignote :
    l'action à faire maintenant, avec une courte consigne. Le guide avance tout seul quand l'action est faite.
    « Je n'ai plus besoin d'aide pour cette étape » l'éteint pour l'étape ; « ? Aide » le rallume. */
-const STEPS = { photos: [1, 'Photos'], plan: [2, 'Plan'], orient: [3, 'Orienter'], apercu: [4, 'Aperçu'], publier: [5, 'Publier'] };
+const STEPS = { photos: [1, 'Photos'], orient: [2, 'Relier'], plan: [3, 'Plan'], apercu: [4, 'Aperçu'], publier: [5, 'Publier'] };
 const jget = k => { try { return JSON.parse(store.get(k)) || []; } catch (_) { return []; } };
 const C = { off: new Set(jget('v360-aide-off')), ok: new Set(jget('v360-aide-ok')), tried: false, published: false, id: '', el: null, welcome: false };
 const saveC = () => { store.set('v360-aide-off', JSON.stringify([...C.off])); store.set('v360-aide-ok', JSON.stringify([...C.ok])); };
@@ -904,39 +975,32 @@ const TASKS = {
       x: `Choisissez le <b>secteur de formation</b> du groupe « ${esc(g[0])} ».` };
     if (!done('classer')) return { id: 'classer', el: '#sections .sec', demo: 'classer', ok: 'C’est fait',
       x: 'Vérifiez les groupes : <b>un groupe par secteur</b>, dans l’ordre de la visite. Cliquez un nom pour le corriger ; glissez une photo pour la changer de groupe.' };
-    return next('plan', 'Les photos sont prêtes. Passez à l’<b>étape 2 : Plan</b>.');
+    return next('orient', 'Les photos sont prêtes. Passez à l’<b>étape 2 : Relier</b>.');
   },
   plan() {
     if (!S.photos.length) return next('photos', 'Ajoutez d’abord des photos à l’<b>étape 1</b>.');
-    if (!S.planURL && !done('fond') && !S.photos.some(placed)) return { id: 'fond', el: '#planfile-btn', ok: 'Pas de plan, continuer',
-      x: 'Avez-vous le plan de l’école ? <b>Importez-le ici</b> (une capture d’écran suffit).' };
+    if (!done('facultatif') && !S.photos.some(placed)) return { id: 'facultatif', el: '#planfile-btn', ok: 'Passer le plan',
+      x: 'Le plan est <b>facultatif</b> : il sert seulement à la petite carte de la visite. Importez le plan d’évacuation de l’école (une photo suffit), puis glissez chaque photo à peu près à sa place.' };
     const un = S.photos.filter(p => !placed(p));
-    if (un.length) {
-      const p = P(S.sel);
-      if (!p || placed(p)) return { id: 'choisir', el: `#plan-list [data-id="${un[0].id}"]`, x: `Choisissez la photo <b>« ${esc(un[0].name)} »</b>.` };
-      return { id: 'placer', el: '#plan', demo: 'plan',
-        x: `Regardez la photo <b>« ${esc(p.name)} »</b>, puis cliquez sur le plan <b>à l’endroit où elle a été prise</b>. La suivante se choisit toute seule.` };
-    }
-    if (!S.links.length) return { id: 'chaine', el: '#chain',
-      x: 'Toutes les photos sont placées. Reliez maintenant les voisines. Le plus simple : <b>« Relier chaque groupe en chaîne »</b>.' };
-    const pl = S.photos.filter(placed);
-    if (!linkedUp(pl.filter(p => !p.demo)) || !linkedUp(pl.filter(p => p.demo))) return S.mode === 'link'
-      ? { id: 'relier2', el: '#plan', demo: 'plan', x: 'Cliquez un point, puis <b>son voisin</b> (ex. le corridor, puis l’atelier). Chaque lien deviendra une flèche.' }
-      : { id: 'relier', el: '#m-link', x: 'Certaines photos ne sont pas encore reliées aux autres. Cliquez <b>Relier</b>.' };
-    return next('orient', 'Le plan est prêt. Passez à l’<b>étape 3 : Orienter</b>.');
+    if (un.length && S.photos.some(placed)) { const p = P(S.sel);
+      if (!p || placed(p)) return { id: 'choisir', el: `#plan-list [data-id="${un[0].id}"]`, x: `Choisissez la photo <b>« ${esc(un[0].name)} »</b>, ou passez à l’Aperçu : le plan est facultatif.` };
+      return { id: 'placer', el: '#plan', demo: 'plan', x: `Cliquez sur le plan <b>à l’endroit où « ${esc(p.name)} » a été prise</b>. Pas besoin d’être précis.` }; }
+    return next('apercu', 'Passez à l’<b>étape 4 : Aperçu</b> pour essayer la visite.');
   },
   orient() {
-    const l = oList();
-    if (!l.length) return next('plan', 'Placez et reliez d’abord les photos à l’<b>étape 2</b>.');
-    const left = l.filter(p => !isDone(p));
-    if (!left.length) return next('apercu', 'Toutes les photos sont orientées. Passez à l’<b>étape 4 : Aperçu</b>.');
-    const p = P(S.oSel), t = P(S.oTarget);
-    if (p && !isDone(p)) return { id: 'clic', el: '#slot-orient', demo: 'orienter',
-      x: `Tournez dans la photo jusqu’à voir où se trouve <b>« ${esc(t ? t.name : '')} »</b>, puis <b>cliquez à cet endroit</b>.` };
-    return { id: 'suivante', el: '#onext', x: `Photo orientée ✓ Les flèches pointent-elles au bon endroit ? Passez à la suivante (${left.length} restante${left.length > 1 ? 's' : ''}).` };
+    if (S.photos.length < 2) return next('photos', 'Il faut au moins deux photos. Ajoutez-les à l’<b>étape 1</b>.');
+    const back = P(S.oBack);
+    if (back) return { id: 'retour', el: '#slot-orient', x: `Cherchez dans cette photo l’endroit d’où vous venez, <b>« ${esc(back.name)} »</b>, et cliquez dessus.` };
+    if (!S.links.length) return { id: 'premier', el: '#slot-orient', demo: 'orienter',
+      x: 'Tournez dans la photo. Quand vous voyez l’endroit d’une autre photo (porte, corridor, trépied), <b>cliquez dessus</b>, puis choisissez cette photo.' };
+    const real = S.photos.filter(p => !p.demo), pool = real.some(p => nbrs(p).length) || !S.photos.some(p => p.demo) ? real : S.photos.filter(p => p.demo);
+    const alone = pool.filter(p => !nbrs(p).length);
+    if (alone.length) return { id: 'seule', el: `#olist [data-id="${alone[0].id}"]`,
+      x: `« ${esc(alone[0].name)} » n’a encore aucune flèche. Ouvrez une photo voisine et cliquez là où on la voit.` };
+    return next('apercu', 'Toutes les photos sont reliées. Essayez la visite à l’<b>étape 4 : Aperçu</b>. Le plan (étape 3) est facultatif.');
   },
   apercu() {
-    if (!S.photos.some(placed)) return next('plan', 'Placez d’abord les photos à l’<b>étape 2</b>.');
+    if (!S.links.length) return next('orient', 'Reliez d’abord les photos à l’<b>étape 2</b>.');
     if (!C.tried && !done('essai')) return { id: 'essai', el: '#slot-apercu', ok: 'C’est fait',
       x: 'Essayez la visite comme un visiteur : <b>cliquez une flèche</b> pour avancer.' };
     return next('publier', 'Tout fonctionne ? Passez à l’<b>étape 5 : Publier</b>.');
@@ -1062,7 +1126,7 @@ function renderNav() {
   document.querySelectorAll('#steps button').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
   coachSoon();
 }
-const views = ['photos', 'plan', 'orient', 'apercu', 'publier'];
+const views = ['photos', 'orient', 'plan', 'apercu', 'publier'];
 function render() {
   renderNav();
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + S.view));

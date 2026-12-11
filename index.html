@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Encode+Sans+Condensed:wght@400;600;700;800&family=Encode+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/theme.css?v=20">
+<link rel="stylesheet" href="assets/theme.css?v=21">
 <style>
 html,body{height:100%}
 body{background:#0b1320;overflow:hidden}
@@ -205,7 +205,7 @@ body.demo.idle{cursor:none}
     <p id="f-addr"></p>
     <p id="f-date"></p>
     <!-- VERSION : à changer à chaque mise à jour (à retirer à la fin du projet) -->
-    <p class="ver" style="opacity:.7;font-size:13px">Version 20</p>
+    <p class="ver" style="opacity:.7;font-size:13px">Version 21</p>
   </div></footer>
 </section>
 
@@ -253,8 +253,8 @@ body.demo.idle{cursor:none}
   <div class="mb" id="mi-body"></div>
 </div>
 
-<script src="assets/catalogue.js?v=20"></script>
-<script src="assets/v360.js?v=20"></script>
+<script src="assets/catalogue.js?v=21"></script>
+<script src="assets/v360.js?v=21"></script>
 <script>
 {
 const { esc, wrapA, geo, makeViewer, planHTML, setCone, groups } = V360;
@@ -317,12 +317,12 @@ function goTo(id, yaw) {
   const p = G.P(id) || SEQ[0]; if (!p) return; cur = p.id;
   try { history.replaceState(null, '', '#' + p.id); } catch (_) {}
   const shown = V.show(p, yaw);
-  const o = G.offset(p) ?? 0, ns = G.placed(p) ? G.nbrs(p).filter(n => G.placed(n.q)) : [];
-  V.setSpots(ns.map(n => ({ lon: G.bearing(p, n.q) - o, lat: -.28, label: n.q.name, id: n.q.id })));
-  V.st.onSpot = s => { const q = G.P(s.id); goTo(q.id, wrapA(G.bearing(p, q) - (G.offset(q) ?? 0))); };
+  const o = G.offset(p) ?? 0, sp = G.spots(p);
+  V.setSpots(sp.map(s => ({ lon: s.lon, lat: -.28, label: s.q.name, id: s.q.id })));
+  V.st.onSpot = s => { const q = G.P(s.id); goTo(q.id, G.arrive(p, q) ?? undefined); };
   const mm = $('#mini'); mm.hidden = !G.placed(p);
-  planHTML(mm, T, planURL, { sel: p.id, nb: ns.map(n => n.q.id), cone: V.st.yaw + o });
-  V.st.onView = y => setCone(mm, y + o);
+  planHTML(mm, T, planURL, { sel: p.id, nb: sp.map(s => s.q.id), cone: G.offset(p) != null ? V.st.yaw + o : null });
+  V.st.onView = G.offset(p) != null ? (y => setCone(mm, y + o)) : null;
   // carte du lieu
   const g = groupOf(p), i = g.ps.indexOf(p);
   $('#p-sec').textContent = g.secteur; $('#p-grp').textContent = g.name;
@@ -337,7 +337,7 @@ function goTo(id, yaw) {
   $('#next-lb').textContent = !nx ? 'Fin' : ng !== g ? `Suivant : ${ng.name}` : 'Suivant';
   $('#dots').innerHTML = g.ps.map(q => `<button class="${q === p ? 'on' : ''}" data-id="${esc(q.id)}" aria-label="${esc(q.name)}" title="${esc(q.name)}"></button>`).join('');
   renderDrawer();
-  [SEQ[k + 1], SEQ[k - 1], ...ns.map(n => n.q)].forEach(q => q && V.prefetch(q));
+  [SEQ[k + 1], SEQ[k - 1], ...sp.map(s => s.q)].forEach(q => q && V.prefetch(q));
   return shown;
 }
 const step = d => { const k = SEQ.findIndex(q => q.id === cur), q = SEQ[k + d]; if (q) goTo(q.id, null); };
@@ -414,10 +414,10 @@ function titleCard(g) {
 }
 function plan(p, k) {
   // le mouvement finit tourné vers la photo suivante : on « marche » ensuite vers elle
-  const nx = SEQ[k + 1], o = G.offset(p);
+  const nx = SEQ[k + 1], s = nx && G.spots(p).find(s => s.q === nx);
   let y1 = (k % 2 ? 1 : -1) * .6;
-  const linked = nx && o != null && G.placed(nx) && G.nbrs(p).some(n => n.q === nx);
-  if (linked) y1 = G.bearing(p, nx) - o;
+  const linked = !!s;
+  if (linked) y1 = s.lon;
   const dir = k % 2 ? -1 : 1;
   return { y0: y1 - dir * 1.9, y1, f0: 88, f1: 74, walk: linked };
 }
