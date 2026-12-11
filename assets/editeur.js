@@ -99,7 +99,8 @@ async function importFiles(files) {
     } catch (e) { bad.push(f.name); }
   }
   sortPhotos(); renumber();
-  $('#imp').textContent = `${files.length - bad.length} photo(s) importée(s).` + (bad.length ? ` À vérifier (pas au format 360 2:1, ou illisible) : ${bad.join(', ')}` : '');
+  const nb = S.photos.slice(-files.length).filter(p => p.head != null && !p.demo).length;
+  $('#imp').textContent = `${files.length - bad.length} photo(s) importée(s).` + (nb ? ` Boussole lue dans ${nb} photo(s) : elles sont déjà orientées.` : ' Aucune boussole dans ces photos : on les orientera à l’étape 3.') + (bad.length ? ` À vérifier (pas au format 360 2:1, ou illisible) : ${bad.join(', ')}` : '');
   if (!S.sel && S.photos[0]) S.sel = S.photos[0].id;
   S.empties = S.empties.filter(g => !S.photos.some(p => p.sector === g));
   saveMeta(); render();
