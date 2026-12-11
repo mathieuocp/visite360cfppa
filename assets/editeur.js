@@ -349,8 +349,8 @@ function renderPlan() {
   coachSoon();
   V.st.onView = null;
   const sp = P(S.sel);
-  planHTML(planBox, S, S.planURL, { sel: S.sel, from: S.from });
   sizePlan();
+  planHTML(planBox, S, S.planURL, { sel: S.sel, from: S.from });
   drawCards(); drawEyes();
   const un = S.photos.filter(p => !placed(p));
   $('#plan-h').textContent = un.length ? `Photos à placer (${un.length})` : 'Toutes les photos sont sur le plan ✓';
@@ -501,7 +501,7 @@ function paintCard(p) {
 function placeCard(p) {
   const c = planBox.querySelector(`.pcard[data-id="${p.id}"]`), cone = planBox.querySelector(`.pcone[data-id="${p.id}"]`);
   if (!c || !placed(p)) return;
-  const [w, h] = dims(p), dir = cardDir(p), R = S.big === p.id ? 120 : 58 * cz();               // la carte se met derrière le point, la flèche devant
+  const [w, h] = dims(p), dir = cardDir(p), R = Math.abs(Math.sin(dir)) * w / 2 + Math.abs(Math.cos(dir)) * (h + 20) / 2 + (p.id === S.big || p.id === S.sel ? 64 : 16);   // assez loin pour laisser voir le point et ses yeux               // la carte se met derrière le point, la flèche devant
   c.style.width = w + 'px'; const mv = c.querySelector('.mv'); mv.style.width = w + 'px'; mv.style.height = h + 'px';
   c.style.left = cone.style.left = p.x * 100 + '%'; c.style.top = cone.style.top = p.y * 100 + '%';
   // reste dans le cadre du plan
@@ -555,15 +555,25 @@ planBox.addEventListener('wheel', e => {
 let pdrag = null, pan = null;
 /* ---------- taille et zoom du plan ---------- */
 function sizePlan() {
-  // le cadre a une taille fixe (le plus grand possible dans l'écran) ; le zoom change seulement la densité du quadrillé
+  // le cadre prend toute la place libre de l'écran et garde sa taille ; le zoom change seulement la densité du quadrillé
   const sc = $('#plan-scroll'), aw = $('#plan-col').clientWidth || 800;
   const ah = Math.max(420, innerHeight - (sc.getBoundingClientRect().top + scrollY) - 12);
-  const base = Math.min(aw, ah * S.planA);
-  sc.style.width = $('#plan-stage').style.width = Math.round(base) + 'px'; sc.style.height = Math.round(base / S.planA) + 'px';
-  planBox.style.width = Math.round(base * S.pz) + 'px';
+  sc.style.width = $('#plan-stage').style.width = aw + 'px'; sc.style.height = ah + 'px';
+  const fw = sc.clientWidth, fh = sc.clientHeight;
+  if (!S.planURL && fw / fh > S.planA + .01) growPlan(fw / fh);   // plan quadrillé : il s'élargit au cadre, sans rien déformer
+  const base = Math.max(fw, fh * S.planA);                          // à 100 %, le plan couvre tout le cadre
+  planBox.style.width = Math.floor(base * S.pz) + 'px';
   if (!S.planURL) planBox.style.backgroundSize = `${GRID * S.pz}px ${GRID * S.pz}px`;
   $('#pz-fit').textContent = Math.round(S.pz * 100) + ' %';
   $('#north svg').style.transform = `rotate(${-S.north * D}deg)`;
+}
+// élargit le plan (rapport largeur/hauteur A) en gardant les distances et les angles : on ajoute de l'espace des deux côtés
+function growPlan(A) {
+  const A0 = S.planA, fx = x => (x * A0 + (A - A0) / 2) / A;
+  for (const p of S.photos) if (p.x != null) p.x = fx(p.x);
+  for (const line of S.sketch) for (const q of line) q.x = fx(q.x);
+  if (S.draft) for (const q of S.draft) q.x = fx(q.x);
+  S.planA = A; saveMeta();
 }
 function zoomPlan(f, cx, cy) {
   const sc = $('#plan-scroll'), z = Math.max(1, Math.min(4, S.pz * f)); if (z === S.pz) return;
