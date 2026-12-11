@@ -145,7 +145,8 @@ gl_FragColor=texture2D(t,vec2(lon/6.2831853+.5,.5-lat/3.1415927));}`));
         const s = srcOf(p), url = s instanceof Blob ? URL.createObjectURL(s) : s;
         try {
           const img = new Image(); img.src = url; await img.decode();
-          const w = Math.min(img.naturalWidth, MAXT), h = Math.min(Math.round(w / 2), MAXT);
+          // 5792 × 2896 reste sous la limite de 16,7 Mpx des canevas de Safari avant iOS 18 (au-delà, l'image ne s'affiche pas)
+          const w = Math.min(img.naturalWidth, MAXT, 5792), h = Math.min(Math.round(w / 2), MAXT);
           const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h);
           cache.set(p.id, c); if (cache.size > 4) cache.delete(cache.keys().next().value);
           return c;
