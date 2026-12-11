@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Éditeur de visite 360</title>
+<meta name="claude:search" content="Éditeur pour assembler une visite virtuelle à partir de photos 360. Une visite guidée explique chaque étape : importer et classer les photos par groupe, les placer sur un plan, cliquer une fois dans chaque photo pour l'orienter, prévisualiser, puis publier sur le site web.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:8px max(3vw,14px);background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.steps{display:flex;flex-wrap:wrap;gap:4px}
+.steps button{min-height:44px;padding:0 13px;border:0;border-radius:8px;background:transparent;cursor:pointer;font-weight:600;color:var(--mute);display:flex;align-items:center;gap:8px}
+.steps button.on{background:var(--ink);color:var(--bg)}
+.steps i{font-style:normal;font-size:13px;padding:1px 7px;border-radius:20px;background:var(--grid);color:var(--ink)}
+.steps button.on i{background:var(--acc);color:#fff}
+.save{margin-left:auto;font-size:13px;color:var(--mute)}
+.view{display:none;padding:20px max(3vw,14px) 48px}.view.on{display:block}
+.cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:start}
+.cols3{display:grid;grid-template-columns:220px minmax(0,1fr) 300px;gap:18px;align-items:start}
+@media(max-width:1100px){.cols3{grid-template-columns:minmax(0,1fr) 280px}.cols3>.olist{grid-column:1/-1;order:3}}
+@media(max-width:860px){.cols,.cols3{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px}
+.panel h2{font-size:26px}.panel h3{font-size:20px}
+.sticky{position:sticky;top:76px}
+@media(max-width:860px){.sticky{position:static}}
+.hint{color:var(--mute);font-size:15px;margin:6px 0 0}
+.lead{background:var(--paper);border-left:4px solid var(--brand);border-radius:0 10px 10px 0;padding:12px 16px;margin:0 0 16px;font-size:16px;max-width:75ch}
+.lead b{color:var(--brand)}
+:root:not([data-theme=light]) .lead b{color:light-dark(var(--brand),var(--blue))}
+/* photos */
+.drop{border:2px dashed var(--line);border-radius:12px;padding:20px;text-align:center;background:var(--paper)}
+.drop.over{border-color:var(--acc);background:var(--grid)}
+.drop p{margin:6px 0 12px;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px;align-items:center}
+.sec{margin-top:18px;border-radius:12px;padding:10px;border:2px solid transparent}
+.sec.over{border-color:var(--acc);background:var(--grid)}
+.sech2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gname{font:700 22px "Barlow Condensed",sans-serif;border:1px solid transparent;background:transparent;border-radius:6px;padding:2px 6px;min-height:40px;width:auto;max-width:100%;field-sizing:content;min-width:8ch}
+.gname:hover,.gname:focus{border-color:var(--line);background:var(--paper)}
+.sech2 small{color:var(--mute);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:8px;min-height:60px}
+.card{background:var(--paper);border:2px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
+.card.sel{border-color:var(--acc)}
+.card.drag{opacity:.4}
+.card.ins{box-shadow:-5px 0 0 var(--acc)}
+.card img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover;background:#222;cursor:pointer}
+.card .fld{display:block;width:calc(100% - 16px);margin:6px 8px 0;min-height:36px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px}
+.card .fld.nm{font-weight:600}
+.card .ctr{display:flex;gap:4px;padding:6px 8px 8px}
+.card .ctr button{flex:1;min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--bg);cursor:pointer}
+.card .ctr button:disabled{opacity:.35;cursor:default}
+.card .ctr button.del{flex:none;width:44px;color:#b3261e}
+.badges{position:absolute;left:6px;top:6px;display:flex;gap:4px;pointer-events:none}
+.badges span{font-size:12px;padding:1px 7px;border-radius:10px;background:rgb(0 0 0/.65);color:#fff}
+.badges span.ok{background:var(--ok)}
+.empty{padding:30px 20px;text-align:center;color:var(--mute)}
+.danger.arm{background:#b3261e;color:#fff;border-color:#b3261e}
+/* plan */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font-size:14px;font-weight:600}
+.chip.sel{background:var(--acc);border-color:var(--acc);color:#fff}.chip.placed{border-color:var(--blue)}
+.chip.done::after{content:" ✓";color:var(--ok)}.chip.sel.done::after{color:#fff}
+.sech{font:700 17px "Barlow Condensed",sans-serif;margin:12px 0 0;color:var(--mute)}
+/* orienter */
+.prompt{background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;margin-bottom:12px}
+.prompt b{color:var(--acc)}.prompt .chip{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 35%,transparent)}
+.prompt .chip.sel{background:var(--acc);border-color:var(--acc);color:#fff}
+.olist button{display:flex;width:100%;align-items:center;gap:8px;min-height:44px;padding:4px 10px;border:0;border-radius:8px;background:none;cursor:pointer;text-align:left;font-size:15px}
+.olist button.sel{background:var(--grid)}
+.olist button::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--line)}
+.olist button.done::before{background:var(--ok)}
+.bar{height:8px;border-radius:4px;background:var(--grid);overflow:hidden;margin:8px 0 4px}.bar div{height:100%;background:var(--ok)}
+.navrow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+/* aperçu */
+.vslot.full{aspect-ratio:auto;height:calc(100vh - 170px);min-height:380px}
+.vtop{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+select{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--paper);padding:0 10px;font-size:16px;max-width:100%}
+/* publier */
+.pub{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start;max-width:1200px}
+@media(max-width:860px){.pub{grid-template-columns:minmax(0,1fr)}}
+.field{display:block;margin-top:12px}
+.field span{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
+.field input{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
+.check{list-style:none;padding:0;margin:12px 0 0}
+.check li{padding:8px 0;border-top:1px solid var(--line);display:flex;gap:10px}
+.check li::before{content:"✓";color:var(--ok);font-weight:700;flex:none;width:1em}
+.check li.warn::before{content:"!";color:var(--acc)}
+.log{margin-top:12px;font-size:14px;color:var(--mute);white-space:pre-wrap}
+.log b{color:var(--ink)}
+details.help{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+details.help summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;align-items:center}
+details.help ol{padding-left:1.3em;margin:8px 0 0}
+details.help li{margin:4px 0}
+.okmsg{background:color-mix(in srgb,var(--ok) 14%,var(--paper));border:1px solid var(--ok);border-radius:10px;padding:12px 14px;margin-top:12px}
+/* visite guidée */
+#tour{position:fixed;inset:0;z-index:100;display:none}
+#tour.on{display:block}
+#tour-hole{position:fixed;border-radius:12px;box-shadow:0 0 0 200vmax rgb(10 14 20/.62);transition:all .25s;pointer-events:none}
+@media(prefers-reduced-motion:reduce){#tour-hole{transition:none}}
+#tour-box{position:fixed;width:min(400px,calc(100vw - 24px));background:var(--paper);color:var(--ink);border-radius:14px;padding:18px 18px 14px;box-shadow:0 20px 50px rgb(0 0 0/.4)}
+#tour-box h3{font-size:24px;margin-bottom:6px}
+#tour-box p{margin:0 0 8px}
+#tour-box ul{margin:0 0 8px;padding-left:1.2em}
+#tour-box .tn{display:flex;gap:8px;align-items:center;margin-top:12px}
+#tour-box .tn .ct{color:var(--mute);font-size:14px;margin-right:auto}
+</style>
+</head>
+<body>
+<div class="brandbar">
+  <img src="assets/logo.png" alt="" onerror="this.remove()">
+  <div class="who"><small>CFP Pavillon-de-l'Avenir</small><b>Éditeur de visite 360°</b></div>
+  <span class="sp"></span>
+  <a href="./" target="_blank" rel="noopener">Voir la visite publiée ↗</a>
+</div>
+<header class="top">
+  <nav class="steps" id="steps" aria-label="Étapes">
+    <button data-v="photos">Photos <i id="c-photos">0</i></button>
+    <button data-v="plan">Plan <i id="c-plan">0</i></button>
+    <button data-v="orient">Orienter <i id="c-orient">0</i></button>
+    <button data-v="apercu">Aperçu</button>
+    <button data-v="publier">Publier</button>
+  </nav>
+  <span class="save" id="save"></span>
+  <button class="btn sm" id="help">? Guide de cette étape</button>
+</header>
+
+<section class="view" id="v-photos">
+  <p class="lead"><b>Étape 1 — Photos.</b> Importez les photos 360, puis classez-les : un groupe par secteur, dans l'ordre où on les visite. Cliquez une photo pour la voir en grand et reconnaître l'endroit.</p>
+  <div class="cols">
+    <div class="sticky">
+      <div class="vslot" id="slot-photos"></div>
+      <p class="hint">Glissez dans la photo pour regarder autour. Molette, pincement ou boutons +/− pour zoomer.</p>
+    </div>
+    <div>
+      <div class="drop" id="drop">
+        <h2 style="font-size:26px">Importer les photos 360</h2>
+        <p>Glissez vos fichiers ici, ou choisissez-les. Le groupe est deviné d'après le nom du fichier : « Électricité 03.jpg » va dans <i>Électricité</i>.</p>
+        <div class="row">
+          <label class="btn pri" id="pick">Choisir des photos<input type="file" id="file" accept="image/*" multiple hidden></label>
+          <button class="btn" id="loadpub">Reprendre la visite publiée</button>
+        </div>
+        <p id="imp" style="margin:10px 0 0" aria-live="polite"></p>
+      </div>
+      <div class="tools" id="ptools">
+        <button class="btn sm" id="sortname">Trier chaque groupe par nom</button>
+        <button class="btn sm" id="newgroup">+ Nouveau groupe</button>
+      </div>
+      <div id="sections"></div>
+      <div class="tools" style="margin-top:28px"><button class="btn sm danger" id="wipe">Tout effacer de cet ordinateur</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-plan">
+  <p class="lead"><b>Étape 2 — Plan.</b> Chaque photo a été prise à un endroit : mettez un point à cet endroit sur le plan. Puis reliez les photos voisines — celles où l'on peut marcher de l'une à l'autre. Chaque lien deviendra une flèche dans la visite.</p>
+  <div class="cols">
+    <div class="sticky">
+      <div class="vslot" id="slot-plan"></div>
+      <div class="panel" style="margin-top:12px" id="plan-panel">
+        <h3>Photos à placer</h3>
+        <p class="hint" id="plan-hint"></p>
+        <div id="plan-list"></div>
+      </div>
+    </div>
+    <div>
+      <div class="tools" style="margin-top:0">
+        <button class="btn on" id="m-move">Placer / déplacer</button>
+        <button class="btn" id="m-link">Relier</button>
+        <button class="btn" id="chain">Relier chaque groupe en chaîne</button>
+        <label class="btn" id="planfile-btn">Image du plan<input type="file" id="planfile" accept="image/*" hidden></label>
+        <button class="btn" id="unplace">Retirer du plan</button>
+      </div>
+      <div class="planbox" id="plan"></div>
+      <p class="hint" id="mode-hint"></p>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-orient">
+  <p class="lead"><b>Étape 3 — Orienter.</b> La caméra n'était pas toujours tournée du même côté. Un seul clic par photo suffit : cliquez où se trouve la photo voisine, et toutes les flèches se placent.</p>
+  <div class="cols3">
+    <div class="panel olist">
+      <h3>Progression</h3>
+      <div class="bar"><div id="obar"></div></div>
+      <p class="hint" id="otxt" style="margin:0 0 8px"></p>
+      <div id="olist"></div>
+    </div>
+    <div>
+      <div class="prompt" id="prompt"></div>
+      <div class="vslot" id="slot-orient"></div>
+      <div class="navrow">
+        <button class="btn" id="oprev">← Précédente</button>
+        <button class="btn pri" id="onext">Suivante →</button>
+        <button class="btn" id="oclear">Effacer les clics de cette photo</button>
+      </div>
+    </div>
+    <div class="panel sticky">
+      <h3>Sur le plan</h3>
+      <p class="hint">Le cône orange montre où vous regardez. Après votre clic, il doit suivre la bonne direction quand vous tournez.</p>
+      <div class="planbox mini" id="omini" style="margin-top:10px"></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-apercu">
+  <div class="vtop">
+    <select id="jump" aria-label="Aller à une photo"></select>
+    <span class="hint" id="vwarn" style="margin:0"></span>
+  </div>
+  <div class="vslot full" id="slot-apercu"><div class="planbox mini minimap" id="vmini"></div></div>
+</section>
+
+<section class="view" id="v-publier">
+  <p class="lead"><b>Étape 5 — Publier.</b> Publier envoie la visite sur le site web pour que tout le monde puisse la voir. Les photos sont allégées automatiquement pour le web ; vos originaux ne changent pas.</p>
+  <div class="pub">
+    <div class="panel">
+      <h2>La visite</h2>
+      <label class="field" id="pub-title"><span>Titre affiché aux visiteurs</span><input id="title" placeholder="Visite du Pavillon-de-l'Avenir"></label>
+      <ul class="check" id="check"></ul>
+    </div>
+    <div>
+      <div class="panel" id="gh-box">
+        <h2>Publier sur le site</h2>
+        <p class="hint">La visite est envoyée dans le dépôt GitHub du site. Elle est en ligne une à deux minutes plus tard.</p>
+        <label class="field"><span>Dépôt (propriétaire/nom)</span><input id="repo" placeholder="mathieuocp/visite360cfppa" autocomplete="off"></label>
+        <label class="field"><span>Jeton d'accès GitHub</span><input id="token" type="password" placeholder="github_pat_…" autocomplete="off"></label>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:15px"><input type="checkbox" id="remember" style="width:20px;height:20px"> Se souvenir du jeton sur cet ordinateur</label>
+        <div class="navrow"><button class="btn pri" id="publish">Publier la visite</button></div>
+        <div class="log" id="log" aria-live="polite"></div>
+        <details class="help">
+          <summary>Obtenir un jeton (une seule fois)</summary>
+          <ol>
+            <li>Ayez un compte GitHub ayant accès au dépôt (l'administrateur vous ajoute comme collaboratrice ou collaborateur).</li>
+            <li>Ouvrez <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com › Settings › Developer settings › Fine-grained tokens</a>.</li>
+            <li>Repository access : <b>Only select repositories</b> › choisissez le dépôt de la visite.</li>
+            <li>Permissions › Repository › <b>Contents : Read and write</b>.</li>
+            <li>Générez, copiez le jeton et collez-le ci-dessus.</li>
+          </ol>
+          <p class="hint">Le jeton ne donne accès qu'à ce dépôt. Il n'est envoyé qu'à GitHub.</p>
+        </details>
+      </div>
+      <div class="panel" style="margin-top:16px" id="zip-box">
+        <h3>Autre option : le paquet</h3>
+        <p class="hint">Téléchargez la visite (.zip) et remettez-la à l'administrateur du site, qui la dépose dans le dossier <code>visite</code>.</p>
+        <div class="navrow"><button class="btn" id="zip-btn">Télécharger le paquet .zip</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="tour" role="dialog" aria-modal="true" aria-labelledby="tour-t">
+  <div id="tour-hole"></div>
+  <div id="tour-box"><h3 id="tour-t"></h3><div id="tour-x"></div>
+    <div class="tn"><span class="ct" id="tour-c"></span><button class="btn sm" id="tour-q">Quitter</button><button class="btn sm" id="tour-p">←</button><button class="btn sm pri" id="tour-n">Suivant</button></div>
+  </div>
+</div>
+
+<script src="assets/v360.js"></script>
+<script src="assets/editeur.js"></script>
+</body>
+</html>

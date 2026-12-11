@@ -1,15 +1,34 @@
-# Visite 360 — CFP
+# Visite 360 — CFP Pavillon-de-l'Avenir
 
-Outil web pour assembler une visite virtuelle à partir de photos 360 (format équirectangulaire 2:1).
+Visite virtuelle 360° des ateliers, et l'outil pour l'assembler.
 
-## Les étapes
+| Page | Pour qui | Rôle |
+|---|---|---|
+| `index.html` | le public | la visite : on regarde autour, on avance avec les flèches |
+| `editeur.html` | l'équipe | assembler la visite, avec un guide pas à pas |
 
-1. **Photos** : importer les photos. Le secteur est deviné à partir du nom du fichier (« Électricité 03.jpg » → Électricité).
-2. **Plan** : (optionnel) importer une image du plan de l'école, puis cliquer sur le plan pour placer chaque photo. En mode « Relier », cliquer deux points pour les lier (ou « Relier chaque secteur en chaîne »).
-3. **Orienter** : dans chaque photo, cliquer une fois à l'endroit où se trouve la photo voisine. Toutes les autres flèches se calculent toutes seules.
-4. **Visite** : naviguer avec les flèches et la mini-carte.
+## Assembler une visite (editeur.html)
 
-## Notes
+1. **Photos** : importer les photos 360, les renommer, les classer par groupe (secteur), les réordonner (glisser ou ◀ ▶).
+2. **Plan** : placer chaque photo sur le plan, puis relier les voisines.
+3. **Orienter** : un clic par photo, vers la photo voisine. Toutes les flèches se calculent.
+4. **Aperçu** : essayer la visite.
+5. **Publier** : envoie la visite dans le dossier `visite/` de ce dépôt (jeton GitHub requis), ou télécharge un paquet `.zip`.
 
-- Tout est sauvegardé dans le navigateur (IndexedDB). Rien n'est envoyé sur un serveur pour l'instant.
-- Aucun outil de build : un seul fichier `index.html`, à ouvrir directement ou à héberger tel quel.
+Le bouton « ? Guide de cette étape » relance la visite guidée à tout moment.
+Le travail en cours est gardé dans le navigateur (IndexedDB) ; « Reprendre la visite publiée » le recharge depuis le site.
+
+## Hébergement
+
+Site statique : GitHub Pages (Settings › Pages › Deploy from a branch › `main` / root) ou n'importe quel serveur web.
+
+## Image de marque
+
+- Logo : déposer `assets/logo.png` (fond transparent, affiché sur le bandeau).
+- Couleurs : en haut de `assets/theme.css` (`--brand`, `--brand-ink`, `--acc`).
+
+## Fichiers
+
+- `assets/v360.js` : visionneuse 360 (WebGL), géométrie, plan — partagés.
+- `assets/editeur.js` : l'éditeur et sa visite guidée.
+- `visite/tour.json` + `visite/photos/` : la visite publiée.

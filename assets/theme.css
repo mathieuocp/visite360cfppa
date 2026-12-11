@@ -1,0 +1,80 @@
+/* VOICE: atelier d'un centre de formation professionnelle — direct, pratique, accueillant.
+   IDEA: un plan d'atelier tracé au bleu, épinglé à côté de la photo 360.
+   PICTURE: la photo 360 elle-même, grande ; le plan bleu à côté.
+   COLOUR and TYPE: couleurs de l'établissement (variables --brand ci-dessous, à ajuster aux couleurs officielles), orange pour l'action. Barlow Condensed + Barlow.
+   LAYOUT: bandeau aux couleurs du CFP, barre d'étapes, puis photo | plan qui s'empilent sur téléphone. */
+
+/* ====== COULEURS DE L'ÉTABLISSEMENT : modifier ici ====== */
+:root{
+  --brand:#0c4a7d;      /* couleur principale (bandeau) */
+  --brand-ink:#ffffff;  /* texte sur la couleur principale */
+  --acc:#f2541b;        /* action : flèches, boutons principaux */
+}
+/* ========================================================= */
+
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f2ee,#131518);--paper:light-dark(#ffffff,#1c1f23);--ink:light-dark(#1b1e21,#ebe9e4);
+--mute:light-dark(#5d615f,#a4a7a9);--line:light-dark(#d9d6cd,#33373b);--blue:light-dark(#1d64c8,#6ea6ef);
+--grid:light-dark(#e5ecf7,#1f2833);--ok:light-dark(#1d7a46,#5cc48a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--blue)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+/* bandeau */
+.brandbar{display:flex;align-items:center;gap:14px;padding:10px max(3vw,14px);background:var(--brand);color:var(--brand-ink)}
+.brandbar img{height:44px;width:auto;display:block}
+.brandbar .who{display:flex;flex-direction:column;line-height:1.15}
+.brandbar .who small{font-size:13px;opacity:.85}
+.brandbar .who b{font:700 22px "Barlow Condensed",sans-serif}
+.brandbar .sp{margin-left:auto}
+.brandbar a,.brandbar button.lnk{color:var(--brand-ink)}
+
+/* boutons */
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:var(--ink)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sm{min-height:34px;padding:0 10px;font-size:14px}
+
+/* visionneuse */
+.vslot{aspect-ratio:16/10;width:100%;position:relative}
+.vw{position:relative;width:100%;height:100%;border-radius:12px;overflow:hidden;background:#0d0f11;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.vw:active{cursor:grabbing}.vw canvas{display:block;width:100%;height:100%;transition:opacity .25s}
+.vw.fade canvas{opacity:0}
+@media(prefers-reduced-motion:reduce){.vw canvas{transition:none}}
+.vcap{position:absolute;left:12px;top:12px;padding:6px 12px;border-radius:8px;background:rgb(0 0 0/.6);color:#fff;font-weight:600;pointer-events:none;max-width:calc(100% - 80px)}
+.vcap small{display:block;font-weight:400;opacity:.8;font-size:13px}
+.vcap:empty{display:none}
+.vmsg{position:absolute;inset:0;display:grid;place-items:center;color:#cfd2d4;text-align:center;padding:20px;pointer-events:none}
+.vbtns{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.vb{width:44px;height:44px;border-radius:8px;border:0;background:rgb(0 0 0/.55);color:#fff;cursor:pointer;font-size:22px;line-height:1}
+.vb:hover{background:rgb(0 0 0/.8)}
+.hs{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.spot{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:auto;cursor:pointer;border:0;background:none;padding:0;color:#fff}
+.spot .c{width:52px;height:52px;border-radius:50%;background:color-mix(in srgb,var(--acc) 92%,transparent);border:3px solid #fff;display:grid;place-items:center;box-shadow:0 4px 14px rgb(0 0 0/.45);transition:transform .15s}
+.spot:hover .c{transform:scale(1.12)}
+.spot .l{background:rgb(0 0 0/.72);padding:3px 9px;border-radius:6px;font-size:14px;font-weight:600;white-space:nowrap}
+.spot.ghost{pointer-events:none}.spot.ghost .c{width:40px;height:40px}
+
+/* plan */
+.planbox{position:relative;width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden;touch-action:none;
+background-color:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+.planbox.img{background-size:contain;background-repeat:no-repeat;background-position:center}
+.planbox svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.planbox line{stroke:var(--blue);stroke-width:3;stroke-dasharray:6 5}.planbox line.ok{stroke-dasharray:none}
+.dot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--blue);border:3px solid var(--paper);box-shadow:0 1px 4px rgb(0 0 0/.4);cursor:pointer;padding:0;z-index:2}
+.dot::before{content:"";position:absolute;inset:-12px}
+.dot.sel{background:var(--acc);width:26px;height:26px;margin:-13px 0 0 -13px}
+.dot.from{box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 45%,transparent)}
+.dot span{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:3px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--paper);padding:0 5px;border-radius:4px;pointer-events:none;color:var(--ink)}
+.mini .dot{width:14px;height:14px;margin:-7px 0 0 -7px;border-width:2px}.mini .dot.sel{width:18px;height:18px;margin:-9px 0 0 -9px}
+.mini .dot span{display:none}.mini .dot.sel span,.mini .dot.nb span{display:block;font-size:11px}
+.cone{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;pointer-events:none;z-index:1;
+background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 45%,transparent) 0 70deg,transparent 0);-webkit-mask:radial-gradient(circle,#000 0 60%,transparent 71%);mask:radial-gradient(circle,#000 0 60%,transparent 71%)}
+.mini .cone{width:70px;height:70px;margin:-35px 0 0 -35px}
+.minimap{position:absolute;right:12px;bottom:12px;width:min(260px,40%);z-index:5;box-shadow:0 6px 20px rgb(0 0 0/.4);border-radius:10px}
