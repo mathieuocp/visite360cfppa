@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Éditeur pour assembler une visite virtuelle à partir de photos 360. Un guide pas à pas fait clignoter l'action à faire dans chaque étape : importer et classer les photos par groupe, les placer sur un plan, cliquer une fois dans chaque photo pour l'orienter, prévisualiser, puis publier sur le site web.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Encode+Sans+Condensed:wght@600;700;800&family=Encode+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/theme.css?v=11">
+<link rel="stylesheet" href="assets/theme.css?v=12">
 <style>
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:8px max(3vw,14px);background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
 .steps{display:flex;flex-wrap:wrap;gap:4px}
@@ -30,6 +30,9 @@
 .hint{color:var(--mute);font-size:15px;margin:6px 0 0}
 .lead{background:var(--paper);border-left:4px solid var(--brand);border-radius:0 10px 10px 0;padding:12px 16px;margin:0 0 16px;font-size:16px;max-width:75ch}
 .lead b{color:var(--brand)}
+.lead.slim{padding:6px 14px;margin-bottom:10px;font-size:15px;max-width:none}
+#plan.drawing{cursor:crosshair}
+.btn[hidden]{display:none}
 :root:not([data-theme=light]) .lead b{color:light-dark(var(--brand),var(--blue))}
 /* photos */
 .drop{border:2px dashed var(--line);border-radius:12px;padding:20px;text-align:center;background:var(--paper)}
@@ -222,7 +225,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   </nav>
   <span class="save" id="save"></span>
   <!-- VERSION : à changer à chaque mise à jour de l'éditeur (à retirer à la fin du projet) -->
-  <span class="ver" title="Version de l’éditeur, pour suivre son évolution">Version 11 · 11 déc., 16 h 30</span>
+  <span class="ver" title="Version de l’éditeur, pour suivre son évolution">Version 12 · 11 déc., 16 h 35</span>
   <button class="btn sm" id="help" title="Afficher l’aide de cette étape">? Aide</button>
 </header>
 
@@ -261,7 +264,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 </section>
 
 <section class="view" id="v-plan">
-  <p class="lead"><b>Étape 2 — Plan.</b> Chaque photo a été prise à un endroit : mettez un point à cet endroit sur le plan. Puis reliez les photos voisines — celles où l'on peut marcher de l'une à l'autre. Chaque lien deviendra une flèche dans la visite.</p>
+  <p class="lead slim"><b>Étape 2 — Plan.</b> Dessinez le lieu si vous voulez, ① placez chaque photo là où elle a été prise, puis ② reliez les voisines.</p>
   <div class="cols">
     <div class="sticky">
       <div class="panel" id="plan-panel">
@@ -273,14 +276,16 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
     </div>
     <div>
       <div class="tools seg" style="margin-top:0">
-        <button class="btn on" id="m-move"><i class="n">1</i> Placer</button>
+        <button class="btn" id="m-draw" title="Facultatif : dessiner les murs et passages sur le quadrillé">✎ Dessiner le lieu</button>
+        <button class="btn" id="m-move"><i class="n">1</i> Placer</button>
         <button class="btn" id="m-link"><i class="n">2</i> Relier</button>
-        <button class="btn" id="chain" title="Relie d’un coup les photos de chaque groupe, dans leur ordre">Relier chaque groupe en chaîne</button>
       </div>
       <div class="tools" style="margin-top:6px">
+        <button class="btn sm" id="chain" title="Relie d’un coup les photos de chaque groupe, dans leur ordre">Relier chaque groupe en chaîne</button>
         <button class="btn sm" id="undo" disabled title="Ctrl+Z">↶ Annuler</button>
         <button class="btn sm" id="unplace" disabled title="Touche Suppr">Retirer le point choisi</button>
         <button class="btn sm danger" id="replan">Tout recommencer</button>
+        <button class="btn sm danger" id="sk-clear" hidden>Effacer le dessin</button>
         <label class="btn sm" id="planfile-btn">Image du plan<input type="file" id="planfile" accept="image/*" hidden></label>
       </div>
       <p class="mhint" id="mode-hint"></p>
@@ -388,9 +393,9 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   <button class="coff" id="coach-off">Je n’ai plus besoin d’aide pour cette étape</button>
 </div>
 
-<script src="assets/catalogue.js?v=11"></script>
-<script src="assets/v360.js?v=11"></script>
-<script src="assets/demos.js?v=11"></script>
-<script src="assets/editeur.js?v=11"></script>
+<script src="assets/catalogue.js?v=12"></script>
+<script src="assets/v360.js?v=12"></script>
+<script src="assets/demos.js?v=12"></script>
+<script src="assets/editeur.js?v=12"></script>
 </body>
 </html>

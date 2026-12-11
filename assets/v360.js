@@ -189,7 +189,9 @@ gl_FragColor=texture2D(t,vec2(lon/6.2831853+.5,.5-lat/3.1415927));}`));
       return `<line class="${l.ya != null || l.yb != null ? 'ok' : ''}" x1="${a.x * 100}" y1="${a.y * 100}" x2="${b.x * 100}" y2="${b.y * 100}" vector-effect="non-scaling-stroke"/>`;
     }).join('');
     const sp = g.P(sel);
-    box.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>` +
+    // croquis du lieu : traits dessinés sur le quadrillé (murs, passages, escaliers)
+    const sk = (T.sketch || []).map(st => `<polyline class="sk" points="${st.map(q => `${q.x * 100},${q.y * 100}`).join(' ')}" vector-effect="non-scaling-stroke"/>`).join('');
+    box.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${sk}${lines}</svg>` +
       (cone != null && g.placed(sp) ? `<div class="cone" style="left:${sp.x * 100}%;top:${sp.y * 100}%;transform:rotate(${cone * D}deg)"></div>` : '') +
       T.photos.filter(g.placed).map(p => `<button class="dot${p.id === sel ? ' sel' : ''}${p.id === from ? ' from' : ''}${nb.includes(p.id) ? ' nb' : ''}" data-id="${esc(p.id)}" style="left:${p.x * 100}%;top:${p.y * 100}%" title="${esc(p.name)}"><span>${esc(p.name)}</span></button>`).join('');
   }

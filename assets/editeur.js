@@ -10,7 +10,7 @@ const store = {
 };
 
 /* ---------- état ---------- */
-const S = { photos: [], links: [], planBlob: null, planURL: null, planA: 4 / 3, title: '', empties: [], ginfo: {}, site: {},
+const S = { photos: [], links: [], sketch: [], draft: null, planBlob: null, planURL: null, planA: 4 / 3, title: '', empties: [], ginfo: {}, site: {},
   sel: null, view: 'photos', mode: 'move', from: null, oSel: null, oTarget: null, vCur: null };
 const G = geo(S);
 const { P, placed, bearing, nbrs, offset } = G;
@@ -43,7 +43,7 @@ function saveMeta() {
     const info = {};
     for (const p of S.photos) info[p.id] = { x: p.x, y: p.y, sector: p.sector, name: p.name, order: p.order, demo: p.demo || undefined };
     try {
-      await tx('meta', 'readwrite', s => s.put({ links: S.links, planA: S.planA, title: S.title, info, ginfo: S.ginfo, site: S.site }, 'state'));
+      await tx('meta', 'readwrite', s => s.put({ links: S.links, sketch: S.sketch, planA: S.planA, title: S.title, info, ginfo: S.ginfo, site: S.site }, 'state'));
       $('#save').textContent = db ? 'Enregistré sur cet ordinateur' : 'Non enregistré (stockage indisponible)';
     } catch (e) { $('#save').textContent = 'Échec de l’enregistrement'; }
   }, 300);
@@ -148,6 +148,7 @@ $('#loadpub').addEventListener('click', async e => {
       await addPhoto({ id: q.id, name: q.name, sector: q.sector, blob, x: q.x, y: q.y, order: i });
     } catch (_) {}
   }
+  S.sketch = T.sketch || [];
   S.links = (T.links || []).filter(l => P(l.a) && P(l.b)); S.planA = T.planA || 4 / 3; S.title = T.title || '';
   S.ginfo = {}; for (const g of T.groups || []) S.ginfo[g.name] = { secteur: g.secteur || '', desc: g.desc || '', url: g.url || '' };
   S.site = T.site || {};
@@ -292,7 +293,7 @@ async function removePhoto(id, btn) {
 async function wipeAll() {
   S.photos.forEach(p => { URL.revokeObjectURL(p.thumbURL); V.forget(p.id); });
   if (S.planURL) URL.revokeObjectURL(S.planURL);
-  Object.assign(S, { photos: [], links: [], planBlob: null, planURL: null, sel: null, oSel: null, vCur: null, planA: 4 / 3, title: '', empties: [], ginfo: {}, site: {} });
+  Object.assign(S, { photos: [], links: [], sketch: [], draft: null, planBlob: null, planURL: null, sel: null, oSel: null, vCur: null, planA: 4 / 3, title: '', empties: [], ginfo: {}, site: {} });
   try { await tx('photos', 'readwrite', s => s.clear()); await tx('meta', 'readwrite', s => s.clear()); } catch (_) {}
 }
 let armT = 0;
@@ -313,13 +314,13 @@ $('#wipe').addEventListener('click', async e => {
 const planBox = $('#plan');
 const undoStack = [];
 function snap() {                     // mémorise l'état avant une modification
-  undoStack.push({ pos: S.photos.map(p => [p.id, p.x, p.y]), links: S.links.map(l => ({ ...l })) });
+  undoStack.push({ pos: S.photos.map(p => [p.id, p.x, p.y]), links: S.links.map(l => ({ ...l })), sketch: S.sketch.map(st => st.map(q => ({ ...q }))) });
   if (undoStack.length > 60) undoStack.shift();
 }
 function undo() {
   const u = undoStack.pop(); if (!u) return;
   for (const [id, x, y] of u.pos) { const p = P(id); if (p) { p.x = x; p.y = y; } }
-  S.links = u.links.filter(l => P(l.a) && P(l.b)); S.from = null;
+  S.links = u.links.filter(l => P(l.a) && P(l.b)); S.from = null; S.sketch = u.sketch || S.sketch; S.draft = null;
   saveMeta(); renderPlan(); renderNav();
 }
 function unplace(id) {
@@ -345,7 +346,9 @@ function renderPlan() {
     un.length ? 'Choisissez une photo, regardez-la en dessous, puis cliquez sur le plan là où elle a été prise. Vous pouvez aussi la glisser sur le plan.' :
     'Cliquez un point du plan pour revoir sa photo en dessous.';
   $('#plan-list').innerHTML = un.length ? `<div class="plist">${un.map(p => `<button class="pth${p.id === S.sel ? ' sel' : ''}" draggable="true" data-id="${p.id}" title="${esc(p.sector)}"><img src="${p.thumbURL}" alt=""><span>${esc(p.name)}</span></button>`).join('')}</div>` : '';
-  $('#m-move').classList.toggle('on', S.mode === 'move'); $('#m-link').classList.toggle('on', S.mode === 'link');
+  $('#m-move').classList.toggle('on', S.mode === 'move'); $('#m-link').classList.toggle('on', S.mode === 'link'); $('#m-draw').classList.toggle('on', S.mode === 'draw');
+  $('#sk-clear').hidden = S.mode !== 'draw' || !S.sketch.length; planBox.classList.toggle('drawing', S.mode === 'draw');
+  drawDraft();
   $('#undo').disabled = !undoStack.length;
   $('#unplace').disabled = !placed(sp);
   const sel = sp && !placed(sp) ? sp : null;
@@ -353,6 +356,7 @@ function renderPlan() {
   const seuls = S.links.length ? S.photos.filter(p => placed(p) && !S.links.some(l => l.a === p.id || l.b === p.id)) : [];
   seuls.forEach(p => planBox.querySelector(`.dot[data-id="${p.id}"]`)?.classList.add('seul'));
   if (S.flash) { $('#mode-hint').textContent = S.flash; S.flash = ''; return; }
+  if (S.mode === 'draw') { $('#mode-hint').textContent = S.draft ? 'Cliquez le coin suivant. Double-clic, Entrée ou un clic sur le dernier point : le trait est fini.' : 'Dessinez le lieu sur le quadrillé : cliquez un coin, puis le suivant, puis le suivant (murs, passage, escalier). Double-clic pour finir un trait.'; return; }
   if (seuls.length && S.mode === 'link' && !S.from) { $('#mode-hint').textContent = `Les points encerclés de jaune n’ont aucun lien : ${seuls.map(p => `« ${p.name} »`).join(', ')}. Cliquez-en un, puis son voisin.`; return; }
   $('#mode-hint').textContent = S.mode === 'move'
     ? (sel ? `Cliquez sur le plan pour poser « ${sel.name} ». Glissez un point pour le déplacer.` :
@@ -371,8 +375,15 @@ planBox.addEventListener('drop', e => {
   p.x = (e.clientX - r.left) / r.width; p.y = (e.clientY - r.top) / r.height;
   S.sel = (nextUnplaced(p) || p).id; S.mode = 'move'; saveMeta(); renderPlan(); renderNav();
 });
-$('#m-move').addEventListener('click', () => { S.mode = 'move'; S.from = null; renderPlan(); });
-$('#m-link').addEventListener('click', () => { S.mode = 'link'; S.from = null; if (!placed(P(S.sel))) S.sel = S.photos.find(placed)?.id || S.sel; renderPlan(); });
+$('#m-move').addEventListener('click', () => { endDraft(); S.mode = 'move'; S.from = null; renderPlan(); });
+$('#m-draw').addEventListener('click', () => { endDraft(); S.mode = 'draw'; S.from = null; renderPlan(); });
+$('#sk-clear').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = 'Confirmer : effacer le dessin ?'; setTimeout(() => { b.classList.remove('arm'); b.textContent = 'Effacer le dessin'; }, 4000); return; }
+  b.classList.remove('arm'); b.textContent = 'Effacer le dessin';
+  snap(); S.sketch = []; S.draft = null; saveMeta(); renderPlan();
+});
+$('#m-link').addEventListener('click', () => { endDraft(); S.mode = 'link'; S.from = null; if (!placed(P(S.sel))) S.sel = S.photos.find(placed)?.id || S.sel; renderPlan(); });
 $('#unplace').addEventListener('click', () => unplace(S.sel));
 $('#undo').addEventListener('click', undo);
 let armRe = 0;
@@ -390,6 +401,7 @@ addEventListener('keydown', e => {
   if ((e.key === 'Delete' || e.key === 'Backspace') && placed(P(S.sel))) { e.preventDefault(); unplace(S.sel); }
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
   else if (e.key === 'Escape' && S.from) { S.from = null; renderPlan(); }
+  else if ((e.key === 'Enter' || e.key === 'Escape') && S.draft) { e.preventDefault(); endDraft(); renderPlan(); }
 });
 $('#chain').addEventListener('click', () => {
   snap();
@@ -415,10 +427,36 @@ function toggleLink(a, b) {
   if (i >= 0) S.links.splice(i, 1); else S.links.push({ a, b, ya: null, yb: null });
   saveMeta();
 }
+/* croquis : chaque clic pose un coin, aimanté au quadrillé ; reprendre le dernier coin termine le trait */
+const GRID = 24;
+function gridPt(e) {
+  const r = planBox.getBoundingClientRect();
+  const gx = Math.round((e.clientX - r.left) / GRID) * GRID, gy = Math.round((e.clientY - r.top) / GRID) * GRID;
+  return { x: Math.max(0, Math.min(1, gx / r.width)), y: Math.max(0, Math.min(1, gy / r.height)) };
+}
+function drawClick(e) {
+  const q = gridPt(e);
+  if (!S.draft) { S.draft = [q]; renderPlan(); return; }
+  const last = S.draft[S.draft.length - 1];
+  if (Math.abs(last.x - q.x) < 1e-6 && Math.abs(last.y - q.y) < 1e-6) { endDraft(); renderPlan(); return; }
+  S.draft.push(q); drawDraft(q); $('#mode-hint').textContent = 'Cliquez le coin suivant. Double-clic, Entrée ou un clic sur le dernier point : le trait est fini.';
+}
+function endDraft() {
+  if (S.draft && S.draft.length > 1) { snap(); S.sketch.push(S.draft); saveMeta(); }
+  S.draft = null;
+}
+function drawDraft(mouse) {                 // le trait en cours, avec un élastique jusqu'à la souris
+  const svg = planBox.querySelector('svg'); if (!svg) return;
+  let pl = svg.querySelector('.sk.cur');
+  if (!S.draft) { pl && pl.remove(); return; }
+  if (!pl) { pl = document.createElementNS('http://www.w3.org/2000/svg', 'polyline'); pl.setAttribute('class', 'sk cur'); pl.setAttribute('vector-effect', 'non-scaling-stroke'); svg.append(pl); }
+  pl.setAttribute('points', S.draft.concat(mouse ? [mouse] : []).map(q => `${q.x * 100},${q.y * 100}`).join(' '));
+}
 let pdrag = null;
 planBox.addEventListener('pointerdown', e => {
   const r = planBox.getBoundingClientRect(), d = e.target.closest('.dot');
   planBox.focus({ preventScroll: true });
+  if (S.mode === 'draw') { drawClick(e); return; }
   if (d) { pdrag = { id: d.dataset.id, el: d, sx: e.clientX, sy: e.clientY, moved: false, snapped: false }; planBox.setPointerCapture(e.pointerId); return; }
   if (S.mode === 'link') { S.from = null; renderPlan(); return; }
   const p = P(S.sel); if (!p || placed(p)) return;          // un point déjà placé se déplace en le glissant
@@ -429,6 +467,7 @@ planBox.addEventListener('pointerdown', e => {
   renderPlan(); renderNav();
 });
 planBox.addEventListener('pointermove', e => {
+  if (S.mode === 'draw') { if (S.draft) drawDraft(gridPt(e)); return; }
   if (!pdrag) return;
   if (Math.hypot(e.clientX - pdrag.sx, e.clientY - pdrag.sy) > 5) pdrag.moved = true;
   if (!pdrag.moved) return;                                   // glisser déplace le point, dans les deux modes
@@ -570,6 +609,7 @@ function tourJSON() {
     site: Object.fromEntries(Object.entries(S.site).filter(([, v]) => v)),
     groups: groups(pub()).map(([name]) => ({ name, secteur: gi(name).secteur || 'Autres lieux', desc: gi(name).desc, url: gi(name).url })),
     plan: S.planBlob ? `plan.${extOf(S.planBlob)}` : null,
+    sketch: S.sketch.length ? S.sketch : undefined,
     photos: pub().map(p => ({ id: p.id, name: p.name, sector: p.sector, file: `photos/${p.id}.jpg`, x: p.x, y: p.y })),
     links: S.links.filter(l => P(l.a) && P(l.b) && !P(l.a).demo && !P(l.b).demo).map(({ a, b, ya, yb }) => ({ a, b, ya, yb })),
   };
@@ -844,6 +884,7 @@ addEventListener('hashchange', () => go(location.hash.slice(1)));
       x: info[r.id]?.x ?? null, y: info[r.id]?.y ?? null, sector: info[r.id]?.sector || sectorOf(r.name),
       name: info[r.id]?.name || r.name, order: info[r.id]?.order ?? i, demo: !!(r.demo || info[r.id]?.demo) }));
     sortPhotos(); renumber();
+    S.sketch = meta?.sketch || [];
     S.links = (meta?.links || []).filter(l => P(l.a) && P(l.b)); S.planA = meta?.planA || 4 / 3; S.title = meta?.title || '';
     S.ginfo = meta?.ginfo || {}; S.site = meta?.site || {};
     if (plan) { S.planBlob = plan; S.planURL = URL.createObjectURL(plan); }
