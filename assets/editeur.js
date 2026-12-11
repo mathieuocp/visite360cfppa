@@ -730,14 +730,18 @@ $('#token').addEventListener('change', e => { const v = e.target.value.trim(); t
 const log = (t, strong) => { const el = $('#log'); el.innerHTML += (strong ? `<b>${esc(t)}</b>` : esc(t)) + '\n'; };
 const extOf = b => ({ 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[b.type] || 'jpg');
 async function webPhoto(p) {
-  // allège pour le web : 6144 px de large au maximum, JPEG
+  // allège pour le web : 6144 px de large au maximum, JPEG. La taille en pixels est gardée ;
+  // seule la compression s'ajuste pour que toute la visite tienne sous la limite de 1 Go de GitHub Pages.
+  const cap = Math.min(4.5e6, 9e8 / Math.max(1, pub().length));
   const url = URL.createObjectURL(p.blob);
   try {
     const img = new Image(); img.src = url; await img.decode();
-    if (img.naturalWidth <= 6144 && p.blob.type === 'image/jpeg' && p.blob.size < 9e6) return p.blob;
+    if (img.naturalWidth <= 6144 && p.blob.type === 'image/jpeg' && p.blob.size <= cap) return p.blob;
     const w = Math.min(img.naturalWidth, 6144), h = Math.round(w / 2), c = document.createElement('canvas'); c.width = w; c.height = h;
     c.getContext('2d').drawImage(img, 0, 0, w, h);
-    return await new Promise(r => c.toBlob(r, 'image/jpeg', .86));
+    let out;
+    for (const q of [.86, .8, .74, .68]) { out = await new Promise(r => c.toBlob(r, 'image/jpeg', q)); if (out.size <= cap) break; }
+    return out;
   } finally { URL.revokeObjectURL(url); }
 }
 function tourJSON() {
