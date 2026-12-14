@@ -183,7 +183,7 @@ gl_FragColor=texture2D(t,vec2(lon/6.2831853+.5,.5-lat/3.1415927));}`));
     }
     function setSpots(list) {
       st.spots = list;
-      hs.innerHTML = list.map((s, i) => `<button class="spot${s.ghost ? ' ghost' : ''}" data-i="${i}" title="${esc(s.label)}"><span class="c"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></span><span class="l">${esc(s.label)}</span></button>`).join('');
+      hs.innerHTML = list.map((s, i) => `<button class="spot${s.ghost ? ' ghost' : ''}${s.cls ? ' ' + s.cls : ''}" data-i="${i}" title="${esc(s.label)}"><span class="c"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></span><span class="l">${esc(s.label)}</span></button>`).join('');
       draw();
     }
     return { el, st, show, setSpots, draw, snapshot: () => { frame(performance.now()); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; try { c.getContext('2d').drawImage(cv, 0, 0); } catch (_) {} return c; },

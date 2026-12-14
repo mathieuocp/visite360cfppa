@@ -697,17 +697,62 @@ function afterArrow(p, q) {
   else S.oMsg = `Flèche vers « ${q.name} » posée.`;
   renderOrient(); renderNav();
 }
-const thumb = (q, extra = '') => `<button class="th${extra}" data-id="${q.id}" draggable="true" title="${esc(q.sector)}"><img src="${q.thumbURL}" alt=""><span>${esc(q.name)}</span></button>`;
+// la vignette montre le centre de la photo ; au survol, elle tourne pour montrer tout le tour (voir le survol plus bas)
+const thumb = (q, extra = '', why = '') => `<button class="th${extra}" data-id="${q.id}" draggable="true" title="${esc(q.sector)}"><i class="im" style="background-image:url('${q.thumbURL}')"></i><span>${esc(q.name)}</span>${why ? `<em>${esc(why)}</em>` : ''}</button>`;
+/* sens de la photo sur le plan (radians) : tournée sur le plan, lue par la boussole, ou déduite de ses flèches */
+const headOf = p => p.h != null ? p.h : offset(p);
+/* où devrait se trouver q dans la photo p, d'après les flèches et les orientations déjà connues ; null si on ne peut pas le savoir */
+function guessLon(p, q) {
+  const hp = headOf(p); if (hp == null) return null;
+  const l = linkOf(p.id, q.id), yq = l ? l[sideOf(l, q.id)] : null, hq = headOf(q);
+  if (yq != null && hq != null) {                         // q voit p : on fait demi-tour
+    const compass = p.head != null && q.head != null && !p.hm && !q.hm;
+    return { lon: wrapA(yq + hq + Math.PI - hp), why: compass ? 'la boussole des deux photos' : 'l’orientation des deux photos' };
+  }
+  if (placed(p) && placed(q)) return { lon: wrapA(bearing(p, q) - hp), why: 'le plan' };
+  return null;
+}
 function candidates(p) {
   const others = S.photos.filter(q => q.id !== p.id && !!q.demo === !!p.demo);
   const same = others.filter(q => q.sector === p.sector), rest = others.filter(q => q.sector !== p.sector);
   return { same, rest };
 }
-function candHTML(p) {
-  const { same, rest } = candidates(p), mk = q => thumb(q, linkOf(p.id, q.id) ? ' lk' : '');
-  return (same.length ? `<p class="sech">${esc(p.sector)}</p>` + same.map(mk).join('') : '') +
-    (rest.length ? `<p class="sech">Autres groupes</p>` + rest.map(mk).join('') : '');
+/* les photos les plus probables en premier : celle qui voit déjà p, celle qui devrait être là où l'on a cliqué,
+   la précédente et la suivante du groupe, les plus proches sur le plan */
+function ranked(p, lon) {
+  const ord = S.photos.filter(q => !!q.demo === !!p.demo), i = ord.indexOf(p);
+  const near = placed(p) ? ord.filter(q => q !== p && placed(q)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 3) : [];
+  return ord.filter(q => q !== p).map(q => {
+    const l = linkOf(p.id, q.id), why = [];
+    let s = 0;
+    if (l && l[sideOf(l, p.id)] != null) return { q, s: -9, why: '' };          // flèche déjà posée vers q
+    if (l && l[sideOf(l, q.id)] != null) { s += 5; why.push('elle vous voit déjà'); }
+    else if (l) { s += 4; why.push('reliée sur le plan'); }
+    if (lon != null) {
+      const g = guessLon(p, q);
+      if (g) { const d = Math.abs(wrapA(g.lon - lon)); if (d < .45) { s += 6; why.unshift('dans cette direction'); } else if (d > 1.2) s -= 3; }
+    }
+    const j = ord.indexOf(q);
+    if (q.sector === p.sector) { s += 1; if (Math.abs(i - j) === 1) { s += 3; why.push(j > i ? 'la suivante' : 'la précédente'); } }
+    if (near.includes(q)) { s += 2; why.push('proche sur le plan'); }
+    if (!nbrs(q).length) s += .5;                                                // pas encore reliée
+    return { q, s, why: why[0] || '' };
+  }).sort((a, b) => b.s - a.s);
 }
+function candHTML(p, lon = null) {
+  const r = ranked(p, lon), top = r.filter(x => x.s >= 3).slice(0, 4), seen = new Set(top.map(x => x.q.id));
+  const { same, rest } = candidates(p), mk = q => thumb(q, linkOf(p.id, q.id) ? ' lk' : '');
+  const s2 = same.filter(q => !seen.has(q.id)), r2 = rest.filter(q => !seen.has(q.id));
+  return (top.length ? `<p class="sech">Les plus probables</p>` + top.map(x => thumb(x.q, ' sug' + (linkOf(p.id, x.q.id) ? ' lk' : ''), x.why)).join('') : '') +
+    (s2.length ? `<p class="sech">${esc(top.length ? 'Autres · ' + p.sector : p.sector)}</p>` + s2.map(mk).join('') : '') +
+    (r2.length ? `<p class="sech">Autres groupes</p>` + r2.map(mk).join('') : '');
+}
+// survol d'une vignette : elle tourne sur elle-même pour montrer tout le tour de la photo
+document.addEventListener('pointerover', e => {
+  const b = e.target.closest('#pickmenu .th, #ostrip .th'); if (!b || b.dataset.pan) return;
+  const q = P(b.dataset.id); if (!q || !q.blob) return;
+  b.dataset.pan = '1'; smallPano(q).then(u => { b.style.setProperty('--pano', `url("${u}")`); b.classList.add('pano'); });
+});
 function renderOrient() {
   coachSoon(); closePick();
   V.mount($('#slot-orient'));
@@ -721,17 +766,22 @@ function renderOrient() {
     return `<button class="${q.id === S.oSel ? 'sel' : ''}${isDone(q) ? ' done' : n ? '' : ' none'}" data-id="${q.id}">${esc(q.name)}<span class="nl">${n ? n + ' ➜' : ''}</span></button>`;
   }).join('')).join('') || '<p class="hint">Importez d’abord des photos à l’étape 1.</p>';
   $('#oundo').disabled = !undoStack.length;
-  if (!p) { $('#prompt').innerHTML = 'Importez d’abord des photos à l’étape 1.'; V.show(null); V.setSpots([]); V.st.onPick = null; $('#olinks').innerHTML = ''; $('#ostrip').innerHTML = ''; return; }
+  if (!p) { prop = null; $('#oaccept').hidden = true; $('#prompt').innerHTML = 'Importez d’abord des photos à l’étape 1.'; V.show(null); V.setSpots([]); V.st.onPick = null; $('#olinks').innerHTML = ''; $('#ostrip').innerHTML = ''; return; }
   if (S.oBack && !P(S.oBack)) S.oBack = null;
   const back = P(S.oBack), msg = S.oMsg ? esc(S.oMsg) + '<br>' : ''; S.oMsg = '';
   $('#prompt').innerHTML = back
     ? `${msg}Tournez dans la photo et <b>cliquez où se trouve « ${esc(back.name)} »</b>, l’endroit d’où vous venez.`
     : `${msg}Vous êtes dans <b>« ${esc(p.name)} »</b>. Tournez dans la photo. Quand vous voyez l’endroit d’une autre photo (une porte, un corridor, le trépied), <b>cliquez dessus</b>, puis choisissez la photo. Cliquez une flèche pour y aller.`;
-  $('#oskip').hidden = !back;
-  V.show(p, S.oYaw ?? undefined); S.oYaw = null;
-  const sp = G.spots(p);
-  V.setSpots(sp.map(s => ({ lon: s.lon, lat: -.28, label: s.q.name, id: s.q.id, ghost: !s.direct })));
-  V.st.onSpot = s => { const q = P(s.id); walkTo(p, q); };
+  // flèche du retour proposée : si l'on sait déjà où devrait être « back », on la montre ; un clic sur Accepter la pose
+  prop = back ? guessLon(p, back) : null;
+  if (prop) { prop.p = p; prop.q = back;
+    $('#prompt').innerHTML = `${msg}Flèche vers « ${esc(back.name)} » proposée d’après ${prop.why}. <b>Si elle pointe au bon endroit, cliquez Accepter</b> (ou la touche Entrée). Sinon, cliquez où se trouve « ${esc(back.name)} ».`; }
+  $('#oskip').hidden = !back; $('#oaccept').hidden = !prop;
+  V.show(p, prop ? prop.lon : S.oYaw ?? undefined); S.oYaw = null;
+  const sp = G.spots(p).filter(s => !prop || s.q.id !== back.id);
+  V.setSpots(sp.map(s => ({ lon: s.lon, lat: -.28, label: s.q.name, id: s.q.id, ghost: !s.direct }))
+    .concat(prop ? [{ lon: prop.lon, lat: -.28, label: `${back.name} ? Accepter`, id: '__prop', cls: 'prop' }] : []));
+  V.st.onSpot = s => { if (s.id === '__prop') return acceptProp(); const q = P(s.id); walkTo(p, q); };
   V.st.onPick = ({ lon, cx, cy }) => {
     if (back) { setArrow(p, back, lon); S.oBack = null; S.oMsg = `Flèche vers « ${back.name} » posée. Continuez : cherchez la prochaine photo.`; renderOrient(); renderNav(); return; }
     openPick(p, lon, cx, cy);
@@ -746,6 +796,16 @@ function renderOrient() {
   $('#ostrip').innerHTML = candHTML(p);
   sp.forEach(s => V.prefetch(s.q));
 }
+let prop = null;                              // flèche du retour proposée { p, q, lon, why }
+function acceptProp() {
+  if (!prop) return; const { p, q, lon } = prop; prop = null;
+  setArrow(p, q, lon); S.oBack = null; S.oMsg = `Flèche vers « ${q.name} » acceptée. Continuez : cherchez la prochaine photo.`;
+  renderOrient(); renderNav();
+}
+$('#oaccept').addEventListener('click', acceptProp);
+addEventListener('keydown', e => {
+  if (S.view === 'orient' && prop && e.key === 'Enter' && !pick && !e.target.closest('input, textarea, select, button, [contenteditable]') && !document.querySelector('dialog[open]')) { e.preventDefault(); acceptProp(); }
+});
 function walkTo(p, q) {
   const l = linkOf(p.id, q.id);
   S.oSel = q.id; S.oYaw = G.arrive(p, q);
@@ -757,7 +817,7 @@ let pick = null;
 function openPick(p, lon, cx, cy) {
   pick = { p, lon };
   const m = $('#pickmenu');
-  m.innerHTML = `<button class="x" aria-label="Fermer">✕</button><h4>Quelle photo voyez-vous là ?</h4><div class="grid">${candHTML(p)}</div>`;
+  m.innerHTML = `<button class="x" aria-label="Fermer">✕</button><h4>Quelle photo voyez-vous là ?</h4><div class="grid">${candHTML(p, lon)}</div>`;
   m.hidden = false;
   const w = m.offsetWidth, h = m.offsetHeight;
   m.style.left = Math.max(8, Math.min(innerWidth - w - 8, cx + 14)) + 'px';

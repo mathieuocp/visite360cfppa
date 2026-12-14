@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Éditeur pour assembler une visite virtuelle à partir de photos 360. Un guide pas à pas fait clignoter l'action à faire dans chaque étape : importer et classer les photos par groupe, les relier en cliquant dans chaque photo là où l'on voit la voisine, les placer sur un plan facultatif, prévisualiser, puis publier sur le site web.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Encode+Sans+Condensed:wght@600;700;800&family=Encode+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/theme.css?v=21">
+<link rel="stylesheet" href="assets/theme.css?v=22">
 <style>
 .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:8px max(3vw,14px);background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
 .steps{display:flex;flex-wrap:wrap;gap:4px}
@@ -257,7 +257,13 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 #ostrip{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:46vh;overflow:auto}
 #ostrip .sech{grid-column:1/-1;margin:6px 0 0;font-size:12px;font-weight:800;text-transform:uppercase;opacity:.7}
 .th{display:flex;flex-direction:column;border:2px solid var(--line);border-radius:8px;overflow:hidden;background:var(--paper);padding:0;cursor:grab;font:inherit;font-size:12.5px;text-align:left}
-.th img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block;pointer-events:none}
+.th .im{width:100%;aspect-ratio:2/1;display:block;pointer-events:none;background:#222 center/cover no-repeat}
+.th.pano:hover .im{background-image:var(--pano)!important;background-size:200% auto;background-repeat:repeat-x;animation:thpan 9s linear infinite}
+@keyframes thpan{from{background-position:0% 50%}to{background-position:200% 50%}}
+.th em{font-style:normal;font-size:11.5px;font-weight:700;color:var(--acc);padding:0 6px 3px}
+.th.sug{border-color:color-mix(in srgb,var(--acc) 55%,var(--line))}
+.spot.prop .c{background:color-mix(in srgb,var(--ok) 85%,transparent);border-style:dashed;animation:proppulse 1.4s ease-in-out infinite}
+@keyframes proppulse{50%{transform:scale(1.12)}}
 .th span{padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .th.lk{border-color:var(--ok)}.th:hover{border-color:var(--acc)}
 #slot-orient.dropok{outline:4px solid var(--acc);outline-offset:-4px}
@@ -286,7 +292,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   </nav>
   <span class="save" id="save"></span>
   <!-- VERSION : à changer à chaque mise à jour de l'éditeur (à retirer à la fin du projet) -->
-  <span class="ver" title="Version de l’éditeur (11 décembre 2026)">Version 21</span>
+  <span class="ver" title="Version de l’éditeur (14 décembre 2026)">Version 22</span>
   <button class="btn sm" id="help" title="Afficher l’aide de cette étape">? Aide</button>
 </header>
 
@@ -375,6 +381,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
       <div class="vslot" id="slot-orient"></div>
       <div class="navrow">
         <button class="btn" id="oundo" disabled title="Ctrl+Z">↶ Annuler</button>
+        <button class="btn pri" id="oaccept" hidden title="Touche Entrée">✓ Accepter la flèche proposée</button>
         <button class="btn" id="oskip" hidden>Je ne la vois pas : passer</button>
         <button class="demo-btn" data-demo="orienter">Voir comment</button>
       </div>
@@ -460,9 +467,9 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   <button class="coff" id="coach-off">Je n’ai plus besoin d’aide pour cette étape</button>
 </div>
 
-<script src="assets/catalogue.js?v=21"></script>
-<script src="assets/v360.js?v=21"></script>
-<script src="assets/demos.js?v=21"></script>
-<script src="assets/editeur.js?v=21"></script>
+<script src="assets/catalogue.js?v=22"></script>
+<script src="assets/v360.js?v=22"></script>
+<script src="assets/demos.js?v=22"></script>
+<script src="assets/editeur.js?v=22"></script>
 </body>
 </html>
