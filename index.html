@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Encode+Sans+Condensed:wght@400;600;700;800&family=Encode+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/theme.css?v=27">
+<link rel="stylesheet" href="assets/theme.css?v=28">
 <style>
 html,body{height:100%}
 body{background:#0b1320;overflow:hidden}
@@ -205,7 +205,7 @@ body.demo.idle{cursor:none}
     <p id="f-addr"></p>
     <p id="f-date"></p>
     <!-- VERSION : à changer à chaque mise à jour (à retirer à la fin du projet) -->
-    <p class="ver" style="opacity:.7;font-size:13px">Version 27</p>
+    <p class="ver" style="opacity:.7;font-size:13px">Version 28</p>
   </div></footer>
 </section>
 
@@ -253,8 +253,8 @@ body.demo.idle{cursor:none}
   <div class="mb" id="mi-body"></div>
 </div>
 
-<script src="assets/catalogue.js?v=27"></script>
-<script src="assets/v360.js?v=27"></script>
+<script src="assets/catalogue.js?v=28"></script>
+<script src="assets/v360.js?v=28"></script>
 <script>
 {
 const { esc, wrapA, geo, makeViewer, planHTML, setCone, groups } = V360;
@@ -346,7 +346,8 @@ async function walkTo(p, q, s) {
   if (walking || !q) return; walking = true;
   const arr = G.arrive(p, q);
   try {
-    if (!reduce) {
+    if (reduce) await V.cross(q, { yaw2: arr ?? V.st.yaw, dur: 1200, zoomA: 1, zoomB: 1 });   // « réduire les animations » : fondu enchaîné seulement
+    else {
       V.prefetch(q);                                    // l'image se charge pendant qu'on se tourne
       const y0 = V.st.yaw, d = wrapA(s.lon - y0), p0 = V.st.pitch, t0 = performance.now(), dur = 300 + Math.abs(d) * 150;
       await new Promise(ok => { const fr = t => { const u = Math.min(1, (t - t0) / dur), e = ease(u);
@@ -460,7 +461,8 @@ async function demoShow(k, from) {
   demo.k = k; demo.loading = true; demo.t = 0; demo.kf = plan(p, k, from != null ? DSEQ[from] : null);
   const lastWalk = demo.walk; demo.walk = demo.kf.walk;
   // passage d'une photo à l'autre : on avance et la suivante arrive en fondu croisé (simple fondu si elles ne sont pas reliées)
-  if (from != null && !reduce) await V.cross(p, { yaw2: demo.kf.y0, fovEnd: 80 * Math.PI / 180, dur: lastWalk ? 1700 : 1400, zoomA: lastWalk ? .7 : 1, zoomB: lastWalk ? 1.3 : 1 });
+  const zoom = lastWalk && !reduce;
+  if (from != null) await V.cross(p, { yaw2: demo.kf.y0, fovEnd: 80 * Math.PI / 180, dur: zoom ? 1700 : 1400, zoomA: zoom ? .7 : 1, zoomB: zoom ? 1.3 : 1 });
   if (!demo) return;
   await goTo(p.id, demo.kf.y0);
   if (!demo) return;

@@ -224,12 +224,18 @@ if(mixv>0.)a=mix(a,texture2D(t2,uv(n,yaw2,pitch2,th2)),mixv);gl_FragColor=a;}`))
       if (my !== token) return;
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.activeTexture(gl.TEXTURE0);
       setSpots([]); cap.innerHTML = capHTML(p);
-      const fA = st.fov, pA = st.pitch, t0 = performance.now(), auto = st.auto; st.auto = 0;
+      const fA = st.fov, pA = st.pitch, auto = st.auto; st.auto = 0;
       const eIn = u => u * u, eOut = u => 1 - (1 - u) * (1 - u), sm = (a, b, u) => { const v = Math.max(0, Math.min(1, (u - a) / (b - a))); return v * v * (3 - 2 * v); };
-      st.x = { yaw: yaw2, pitch: 0, fov: fovEnd * zoomB, mix: 0 };
+      st.x = { yaw: yaw2, pitch: 0, fov: fovEnd * zoomB, mix: .001 };
+      // la carte graphique reçoit la grande photo au premier dessin : on la dessine une fois, puis on attend deux images
+      frame(performance.now()); gl.finish();
+      await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      // le temps avance d'au plus 40 ms par image : un ralentissement ne saute pas l'animation
+      let el = 0, prev = performance.now();
       await new Promise(ok => { const fr = t => {
         if (my !== token) return ok();
-        const u = Math.min(1, (t - t0) / dur);
+        el += Math.max(0, Math.min(40, t - prev)); prev = t;
+        const u = Math.min(1, el / dur);
         st.fov = fA * (1 - (1 - zoomA) * eIn(u)); st.pitch = pA * (1 - u);            // on avance dans la photo de départ
         st.x.fov = fovEnd * (zoomB + (1 - zoomB) * eOut(u));                            // et on finit l'approche dans la photo d'arrivée
         st.x.mix = sm(.12, .85, u); frame(t);
