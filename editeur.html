@@ -271,6 +271,18 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 #spotcard .trash{color:#b3261e;display:grid;place-items:center;padding:0 12px}
 #spotcard .hn{margin:6px 2px 0;font-size:12.5px;color:var(--mute)}
 #oback b{font-weight:800}
+.prompt .q{font-size:17px;font-weight:700}.prompt .q b{color:inherit;text-decoration:underline}
+.prompt .qb{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.prompt .qb .btn{min-height:42px}
+.prompt .qb .trash{color:#b3261e;background:#fff;display:grid;place-items:center;padding:0 14px}
+.prompt .qh{display:block;margin-top:6px;font-size:14px;opacity:.85}
+.prompt.ask{box-shadow:0 0 0 3px var(--acc)}
+.spot.ver .c{box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 45%,transparent),0 4px 14px rgb(0 0 0/.45);animation:proppulse 1.4s ease-in-out infinite}
+.th span{display:flex;align-items:center;gap:5px}.th span small{margin-left:auto;font-size:11px;font-weight:700;opacity:.7}
+.dt{display:inline-block;flex:none;width:9px;height:9px;border-radius:50%;background:var(--acc)}.dt.on{background:var(--ok)}
+.sech .dt{margin-right:6px;vertical-align:1px}
+.ocat{display:flex;align-items:center;gap:8px;margin:14px 0 2px;padding:6px 8px;border-radius:8px;font:800 16px "Encode Sans Condensed",sans-serif;background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.ocat.fait{background:color-mix(in srgb,var(--ok) 15%,transparent)}.ocat:first-child{margin-top:0}
+.ogrp{margin:8px 0 0 4px;font-size:12px;font-weight:800;text-transform:uppercase;opacity:.65}
 #ostrip .sech{grid-column:1/-1;margin:6px 0 0;font-size:12px;font-weight:800;text-transform:uppercase;opacity:.7}
 .th{display:flex;flex-direction:column;border:2px solid var(--line);border-radius:8px;overflow:hidden;background:var(--paper);padding:0;cursor:grab;font:inherit;font-size:12.5px;text-align:left}
 .th .im{width:100%;aspect-ratio:2/1;display:block;pointer-events:none;background:#222 center/cover no-repeat}
@@ -308,7 +320,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   </nav>
   <span class="save" id="save"></span>
   <!-- VERSION : à changer à chaque mise à jour de l'éditeur (à retirer à la fin du projet) -->
-  <span class="ver" title="Version de l’éditeur (15 décembre 2026)">Version 23</span>
+  <span class="ver" title="Version de l’éditeur (15 décembre 2026)">Version 24</span>
   <button class="btn sm" id="help" title="Afficher l’aide de cette étape">? Aide</button>
 </header>
 

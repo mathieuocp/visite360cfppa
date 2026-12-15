@@ -695,21 +695,22 @@ function setArrow(p, q, lon, lat = null) {
 }
 /* Retour : les photos visitées pendant l'édition (photo et regard), pour revenir d'où l'on vient */
 const oHist = [];
-function leave(id) { if (S.oSel && S.oSel !== id) { oHist.push({ id: S.oSel, yaw: V.st.yaw }); if (oHist.length > 50) oHist.shift(); } }
+function leave(id) { S.oCame = S.oAsk = S.oVer = null; if (S.oSel && S.oSel !== id) { oHist.push({ id: S.oSel, yaw: V.st.yaw }); if (oHist.length > 50) oHist.shift(); } }
 function goBack() {
   let h; while ((h = oHist.pop()) && !P(h.id));
   if (!h) return;
-  S.oSel = h.id; S.oYaw = h.yaw; S.oBack = null; renderOrient();
+  S.oSel = h.id; S.oYaw = h.yaw; S.oBack = S.oCame = S.oAsk = S.oVer = null; renderOrient();
 }
 // après une flèche p → q : on va dans q pour la flèche du retour, si elle manque
 function afterArrow(p, q) {
   const l = linkOf(p.id, q.id);
-  if (l[sideOf(l, q.id)] == null) { leave(q.id); S.oSel = q.id; S.oBack = p.id; S.oYaw = null; S.oMsg = `Flèche vers « ${q.name} » posée. Vous voici dans « ${q.name} ».`; }
-  else S.oMsg = `Flèche vers « ${q.name} » posée.`;
+  if (l[sideOf(l, q.id)] == null) { leave(q.id); S.oSel = q.id; S.oBack = p.id; S.oCame = p.id; S.oYaw = null; S.oMsg = `Flèche vers « ${q.name} » posée. Vous voici dans « ${q.name} ».`; }
+  else { S.oMsg = `Flèche vers « ${q.name} » posée.`; S.oYaw = V.st.yaw; }
   renderOrient(); renderNav();
 }
 // la vignette montre le centre de la photo ; au survol, elle tourne pour montrer tout le tour (voir le survol plus bas)
-const thumb = (q, extra = '', why = '') => `<button class="th${extra}" data-id="${q.id}" draggable="true" title="${esc(q.sector)}"><i class="im" style="background-image:url('${q.thumbURL}')"></i><span>${esc(q.name)}</span>${why ? `<em>${esc(why)}</em>` : ''}</button>`;
+const thumb = (q, extra = '', why = '') => { const n = nbrs(q).length;
+  return `<button class="th${extra}" data-id="${q.id}" draggable="true" title="${esc(q.sector)}"><i class="im" style="background-image:url('${q.thumbURL}')"></i><span><i class="dt${n ? ' on' : ''}"></i>${esc(q.name)}${n ? `<small>${n} ➜</small>` : ''}</span>${why ? `<em>${esc(why)}</em>` : ''}</button>`; };
 /* sens de la photo sur le plan (radians) : tournée sur le plan, lue par la boussole, ou déduite de ses flèches */
 const headOf = p => p.h != null ? p.h : offset(p);
 /* où devrait se trouver q dans la photo p, d'après les flèches et les orientations déjà connues ; null si on ne peut pas le savoir */
@@ -753,10 +754,10 @@ function ranked(p, lon) {
 function candHTML(p, lon = null) {
   const r = ranked(p, lon), top = r.filter(x => x.s >= 3).slice(0, 4), seen = new Set(top.map(x => x.q.id));
   const { same, rest } = candidates(p), mk = q => thumb(q, linkOf(p.id, q.id) ? ' lk' : '');
-  const s2 = same.filter(q => !seen.has(q.id)), r2 = rest.filter(q => !seen.has(q.id));
+  const left = same.concat(rest).filter(q => !seen.has(q.id)), fresh = left.filter(q => !nbrs(q).length), used = left.filter(q => nbrs(q).length);
   return (top.length ? `<p class="sech">Les plus probables</p>` + top.map(x => thumb(x.q, ' sug' + (linkOf(p.id, x.q.id) ? ' lk' : ''), x.why)).join('') : '') +
-    (s2.length ? `<p class="sech">${esc(top.length ? 'Autres · ' + p.sector : p.sector)}</p>` + s2.map(mk).join('') : '') +
-    (r2.length ? `<p class="sech">Autres groupes</p>` + r2.map(mk).join('') : '');
+    (fresh.length ? `<p class="sech"><i class="dt"></i>Pas encore reliées · ${fresh.length}</p>` + fresh.map(mk).join('') : '') +
+    (used.length ? `<p class="sech"><i class="dt on"></i>Déjà reliées · ${used.length}</p>` + used.map(mk).join('') : '');
 }
 // survol d'une vignette : elle tourne sur elle-même pour montrer tout le tour de la photo
 document.addEventListener('pointerover', e => {
@@ -772,14 +773,20 @@ function renderOrient() {
   const list = S.photos, done = list.filter(isDone).length;
   $('#obar').style.width = (list.length ? done / list.length * 100 : 0) + '%';
   $('#otxt').textContent = `${done} / ${list.length} photos reliées`;
-  $('#olist').innerHTML = groups(list).map(([g, ps]) => `<p class="sech">${esc(g)}</p>` + ps.map(q => {
-    const n = nbrs(q).length;
-    return `<button class="${q.id === S.oSel ? 'sel' : ''}${isDone(q) ? ' done' : n ? '' : ' none'}" data-id="${q.id}">${esc(q.name)}<span class="nl">${n ? n + ' ➜' : ''}</span></button>`;
-  }).join('')).join('') || '<p class="hint">Importez d’abord des photos à l’étape 1.</p>';
+  // deux catégories : ce qui reste à faire, puis ce qui est fait ; dans chacune, les groupes
+  const oBtn = q => { const n = nbrs(q).length;
+    return `<button class="${q.id === S.oSel ? 'sel' : ''}${isDone(q) ? ' done' : n ? '' : ' none'}" data-id="${q.id}" title="${isDone(q) ? 'Reliée' : n ? 'Une flèche reste à poser' : 'Aucune flèche'}">${esc(q.name)}<span class="nl">${n ? n + ' ➜' : ''}</span></button>`; };
+  const oSec = (title, cls, ps) => ps.length ? `<p class="ocat ${cls}"><i class="dt${cls === 'fait' ? ' on' : ''}"></i>${title} · ${ps.length}</p>` +
+    groups(ps).map(([g, l]) => `<p class="ogrp">${esc(g)}</p>` + l.map(oBtn).join('')).join('') : '';
+  $('#olist').innerHTML = (oSec('À relier', 'afaire', list.filter(q => !isDone(q))) + oSec('Reliées', 'fait', list.filter(isDone))) ||
+    '<p class="hint">Importez d’abord des photos à l’étape 1.</p>';
   $('#oundo').disabled = !undoStack.length;
   if (!p) { prop = null; $('#oaccept').hidden = true; $('#prompt').innerHTML = 'Importez d’abord des photos à l’étape 1.'; V.show(null); V.setSpots([]); V.st.onPick = null; $('#olinks').innerHTML = ''; $('#ostrip').innerHTML = ''; return; }
   if (S.oBack && !P(S.oBack)) S.oBack = null;
   const back = P(S.oBack), msg = S.oMsg ? esc(S.oMsg) + '<br>' : ''; S.oMsg = '';
+  if (S.oVer && (S.oVer.a !== p.id || !P(S.oVer.b) || !linkOf(p.id, S.oVer.b))) S.oVer = null;
+  if (S.oAsk && (S.oAsk.b !== p.id || !P(S.oAsk.a))) S.oAsk = null;
+  const ver = S.oVer && P(S.oVer.b), ask = S.oAsk && P(S.oAsk.a);
   $('#prompt').innerHTML = back
     ? `${msg}Tournez dans la photo et <b>cliquez où se trouve « ${esc(back.name)} »</b>, l’endroit d’où vous venez.`
     : `${msg}Vous êtes dans <b>« ${esc(p.name)} »</b>. Quand vous voyez l’endroit d’une autre photo (porte, corridor, trépied), <b>cliquez dessus</b>, puis choisissez la photo.`;
@@ -787,19 +794,26 @@ function renderOrient() {
   prop = back ? guessLon(p, back) : null;
   if (prop) { prop.p = p; prop.q = back;
     $('#prompt').innerHTML = `${msg}Flèche vers « ${esc(back.name)} » proposée d’après ${prop.why}. <b>Si elle pointe au bon endroit, cliquez Accepter</b> (ou la touche Entrée). Sinon, cliquez où se trouve « ${esc(back.name)} ».`; }
+  if (ask) $('#prompt').innerHTML = `${msg}<span class="q">Vérifier le point vers « <b>${esc(p.name)}</b> » dans « <b>${esc(ask.name)}</b> » ?</span>` +
+    `<span class="qb"><button class="btn pri" data-q="yes">✓ Oui, vérifier</button><button class="btn" data-q="no">Non, rester ici</button></span>`;
+  if (ver) $('#prompt').innerHTML = `${msg}<span class="q">Le point vers « <b>${esc(ver.name)}</b> » est-il bien placé ?</span>` +
+    `<span class="qb"><button class="btn pri" data-q="ok">✓ Oui, retourner dans « ${esc(ver.name)} »</button><button class="btn trash" data-q="del" title="Supprimer ce lien" aria-label="Supprimer">${TRASH}</button></span>` +
+    `<span class="qh">Sinon : glissez le point, ou cliquez à la bonne place.</span>`;
+  $('#prompt').classList.toggle('ask', !!(ask || ver));
   $('#oskip').hidden = !back; $('#oaccept').hidden = !prop;
   const hb = [...oHist].reverse().find(h => P(h.id));
   $('#oback').disabled = !hb; $('#oback').innerHTML = hb ? `◀ Retour : <b>${esc(P(hb.id).name)}</b>` : '◀ Retour';
   V.show(p, prop ? prop.lon : S.oYaw ?? undefined); S.oYaw = null;
   const sp = G.spots(p).filter(s => !prop || s.q.id !== back.id);
-  V.setSpots(sp.map(s => ({ lon: s.lon, lat: s.lat, label: s.q.name, id: s.q.id, ghost: !s.direct }))
+  V.setSpots(sp.map(s => ({ lon: s.lon, lat: s.lat, label: s.q.name, id: s.q.id, ghost: !s.direct, cls: ver && s.q.id === ver.id ? 'ver' : '' }))
     .concat(prop ? [{ lon: prop.lon, lat: -.28, label: `${back.name} ? Accepter`, id: '__prop', cls: 'prop', fixed: true }] : []));
   V.st.onSpot = (s, b) => { if (s.id === '__prop') return acceptProp(); showCard(s, b, true); };
   V.st.onSpotDbl = s => { if (s.id !== '__prop') walkTo(p, P(s.id)); };
   V.st.onSpotDrag = () => hideCard(true);
   V.st.onSpotMove = (s, { lon, lat }) => { const q = P(s.id); if (!q) return; setArrow(p, q, lon, lat); S.oYaw = V.st.yaw; S.oMsg = `Point « ${q.name} » déplacé.`; renderOrient(); renderNav(); };
   V.st.onPick = ({ lon, lat, cx, cy }) => {
-    if (back) { setArrow(p, back, lon, lat); S.oBack = null; S.oMsg = `Flèche vers « ${back.name} » posée. Continuez : cherchez la prochaine photo.`; renderOrient(); renderNav(); return; }
+    if (back) { setArrow(p, back, lon, lat); S.oBack = null; S.oYaw = V.st.yaw; backDone(p, back, `Flèche vers « ${back.name} » posée.`); return; }
+    if (ver) { setArrow(p, ver, lon, lat); S.oYaw = V.st.yaw; S.oMsg = 'Point déplacé.'; renderOrient(); renderNav(); return; }
     openPick(p, lon, lat, cx, cy);
   };
   // flèches de cette photo
@@ -858,8 +872,7 @@ document.addEventListener('pointerdown', e => { if (cardPinned && !e.target.clos
 addEventListener('keydown', e => { if (e.key === 'Escape' && !card.hidden) hideCard(true); });
 function acceptProp() {
   if (!prop) return; const { p, q, lon } = prop; prop = null;
-  setArrow(p, q, lon); S.oBack = null; S.oMsg = `Flèche vers « ${q.name} » acceptée. Continuez : cherchez la prochaine photo.`;
-  renderOrient(); renderNav();
+  setArrow(p, q, lon); S.oBack = null; backDone(p, q, `Flèche vers « ${q.name} » acceptée.`);
 }
 $('#oaccept').addEventListener('click', acceptProp);
 addEventListener('keydown', e => {
@@ -913,7 +926,36 @@ $('#olinks').addEventListener('click', e => {
   else if (b.dataset.act === 'del') { snap(); S.links.splice(S.links.indexOf(l), 1); saveMeta(); S.oMsg = `Le lien entre « ${p.name} » et « ${q.name} » est effacé (dans les deux sens). Annuler le remet.`; renderOrient(); renderNav(); }
 });
 $('#olist').addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) { leave(c.dataset.id); S.oSel = c.dataset.id; S.oBack = null; renderOrient(); } });
-$('#oskip').addEventListener('click', () => { S.oBack = null; S.oMsg = 'D’accord : pas de flèche de retour ici.'; renderOrient(); });
+$('#oskip').addEventListener('click', () => { const p = P(S.oSel), a = P(S.oBack); S.oBack = null; S.oYaw = V.st.yaw; if (p && a) backDone(p, a, 'Pas de flèche de retour ici.'); else renderOrient(); });
+/* dans b, la flèche du retour vers a est faite : si l'on vient de a, on propose d'aller vérifier le point a → b */
+function backDone(b, a, msg) {
+  S.oMsg = msg;
+  if (S.oCame === a.id && linkOf(a.id, b.id)) S.oAsk = { a: a.id, b: b.id };
+  S.oCame = null; renderOrient(); renderNav();
+}
+function askYes() {                       // aller dans a, regarder le point vers b
+  const k = S.oAsk; if (!k) return; const a = P(k.a), b = P(k.b); if (!a || !b) return;
+  const n = nbrs(a).find(n => n.q.id === b.id), y = n && G.spotLon(a, n);
+  leave(a.id); S.oSel = a.id; S.oVer = { a: a.id, b: b.id }; S.oYaw = y ?? null; renderOrient();
+}
+function askNo() { S.oAsk = null; S.oYaw = V.st.yaw; S.oMsg = 'Cherchez la prochaine photo.'; renderOrient(); }
+function verOk() {                        // le point est bon : on retourne dans b, dos à a
+  const k = S.oVer; if (!k) return; const a = P(k.a), b = P(k.b); if (!a || !b) return;
+  leave(b.id); S.oSel = b.id; S.oYaw = G.arrive(a, b); S.oMsg = `Point vers « ${b.name} » vérifié ✓`; renderOrient();
+}
+function verDel() {
+  const k = S.oVer; if (!k) return; const a = P(k.a), b = P(k.b), l = a && b && linkOf(a.id, b.id); S.oVer = null;
+  if (l) { snap(); S.links.splice(S.links.indexOf(l), 1); saveMeta(); }
+  S.oYaw = V.st.yaw; S.oMsg = `Lien entre « ${a?.name} » et « ${b?.name} » supprimé. Annuler le remet.`; renderOrient(); renderNav();
+}
+$('#prompt').addEventListener('click', e => {
+  const b = e.target.closest('[data-q]'); if (!b) return;
+  ({ yes: askYes, no: askNo, ok: verOk, del: verDel })[b.dataset.q]();
+});
+addEventListener('keydown', e => {
+  if (S.view !== 'orient' || e.key !== 'Enter' || pick || e.target.closest('input, textarea, select, button, [contenteditable]') || document.querySelector('dialog[open]')) return;
+  if (S.oAsk) { e.preventDefault(); askYes(); } else if (S.oVer) { e.preventDefault(); verOk(); }
+});
 $('#oundo').addEventListener('click', () => undo());
 $('#oback').addEventListener('click', goBack);
 addEventListener('keydown', e => {
