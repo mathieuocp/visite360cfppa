@@ -142,7 +142,9 @@ gl_FragColor=texture2D(t,vec2(lon/6.2831853+.5,.5-lat/3.1415927));}`));
     });
     // éditeur : un point se glisse (st.onSpotMove) ; un clic sans glisser reste un clic
     let sd = null, swallow = false;
+    let onName = false;                 // le clic a commencé sur le nom du point (la capture du pointeur change e.target)
     hs.addEventListener('pointerdown', e => {
+      onName = !!e.target.closest('.spot .l');
       const b = e.target.closest('.spot'); if (!b || !st.onSpotMove) return;
       const s = st.spots[+b.dataset.i]; if (!s || s.fixed) return;
       const c = b.querySelector('.c').getBoundingClientRect();
@@ -161,8 +163,7 @@ gl_FragColor=texture2D(t,vec2(lon/6.2831853+.5,.5-lat/3.1415927));}`));
       if (d.moved) { swallow = true; setTimeout(() => swallow = false, 0); d.b.classList.remove('drag'); if (e.type === 'pointerup') st.onSpotMove(d.s, { lon: d.s.lon, lat: d.s.lat }); }
     };
     hs.addEventListener('pointerup', sdEnd); hs.addEventListener('pointercancel', sdEnd);
-    hs.addEventListener('click', e => { const b = e.target.closest('.spot'); if (swallow) { swallow = false; return; } if (b && st.onSpot) st.onSpot(st.spots[+b.dataset.i], b); });
-    hs.addEventListener('dblclick', e => { const b = e.target.closest('.spot'); if (b && st.onSpotDbl) st.onSpotDbl(st.spots[+b.dataset.i]); });
+    hs.addEventListener('click', e => { const b = e.target.closest('.spot'); if (swallow) { swallow = false; return; } if (b && st.onSpot) st.onSpot(st.spots[+b.dataset.i], b, onName || !!e.target.closest('.l')); });
     function pick(px, py) {
       const W = cv.clientWidth, H = cv.clientHeight, th = Math.tan(st.fov / 2);
       let x = (px / W * 2 - 1) * th * W / H, y = (1 - py / H * 2) * th, z = 1;

@@ -695,7 +695,7 @@ function setArrow(p, q, lon, lat = null) {
 }
 /* Retour : les photos visitées pendant l'édition (photo et regard), pour revenir d'où l'on vient */
 const oHist = [];
-function leave(id) { S.oCame = S.oAsk = S.oVer = null; if (S.oSel && S.oSel !== id) { oHist.push({ id: S.oSel, yaw: V.st.yaw }); if (oHist.length > 50) oHist.shift(); } }
+function leave(id) { S.oCame = S.oAsk = S.oVer = S.oMove = null; if (S.oSel && S.oSel !== id) { oHist.push({ id: S.oSel, yaw: V.st.yaw }); if (oHist.length > 50) oHist.shift(); } }
 function goBack() {
   let h; while ((h = oHist.pop()) && !P(h.id));
   if (!h) return;
@@ -786,7 +786,8 @@ function renderOrient() {
   const back = P(S.oBack), msg = S.oMsg ? esc(S.oMsg) + '<br>' : ''; S.oMsg = '';
   if (S.oVer && (S.oVer.a !== p.id || !P(S.oVer.b) || !linkOf(p.id, S.oVer.b))) S.oVer = null;
   if (S.oAsk && (S.oAsk.b !== p.id || !P(S.oAsk.a))) S.oAsk = null;
-  const ver = S.oVer && P(S.oVer.b), ask = S.oAsk && P(S.oAsk.a);
+  if (S.oMove && (!P(S.oMove) || !linkOf(p.id, S.oMove))) S.oMove = null;
+  const ver = S.oVer && P(S.oVer.b), ask = S.oAsk && P(S.oAsk.a), mv = S.oMove && P(S.oMove);
   $('#prompt').innerHTML = back
     ? `${msg}Tournez dans la photo et <b>cliquez où se trouve « ${esc(back.name)} »</b>, l’endroit d’où vous venez.`
     : `${msg}Vous êtes dans <b>« ${esc(p.name)} »</b>. Quand vous voyez l’endroit d’une autre photo (porte, corridor, trépied), <b>cliquez dessus</b>, puis choisissez la photo.`;
@@ -799,20 +800,22 @@ function renderOrient() {
   if (ver) $('#prompt').innerHTML = `${msg}<span class="q">Le point vers « <b>${esc(ver.name)}</b> » est-il bien placé ?</span>` +
     `<span class="qb"><button class="btn pri" data-q="ok">✓ Oui, retourner dans « ${esc(ver.name)} »</button><button class="btn trash" data-q="del" title="Supprimer ce lien" aria-label="Supprimer">${TRASH}</button></span>` +
     `<span class="qh">Sinon : glissez le point, ou cliquez à la bonne place.</span>`;
-  $('#prompt').classList.toggle('ask', !!(ask || ver));
+  if (mv) $('#prompt').innerHTML = `<span class="q">✥ Cliquez à la nouvelle place du point « <b>${esc(mv.name)}</b> ».</span><span class="qb"><button class="btn" data-q="nomove">Annuler le déplacement</button></span>`;
+  $('#prompt').classList.toggle('ask', !!(ask || ver || mv));
   $('#oskip').hidden = !back; $('#oaccept').hidden = !prop;
   const hb = [...oHist].reverse().find(h => P(h.id));
   $('#oback').disabled = !hb; $('#oback').innerHTML = hb ? `◀ Retour : <b>${esc(P(hb.id).name)}</b>` : '◀ Retour';
   V.show(p, prop ? prop.lon : S.oYaw ?? undefined); S.oYaw = null;
   const sp = G.spots(p).filter(s => !prop || s.q.id !== back.id);
-  V.setSpots(sp.map(s => ({ lon: s.lon, lat: s.lat, label: s.q.name, id: s.q.id, ghost: !s.direct, cls: ver && s.q.id === ver.id ? 'ver' : '' }))
+  V.setSpots(sp.map(s => ({ lon: s.lon, lat: s.lat, label: s.q.name, id: s.q.id, ghost: !s.direct, cls: (ver && s.q.id === ver.id) || (mv && s.q.id === mv.id) ? 'ver' : '' }))
     .concat(prop ? [{ lon: prop.lon, lat: -.28, label: `${back.name} ? Accepter`, id: '__prop', cls: 'prop', fixed: true }] : []));
-  V.st.onSpot = (s, b) => { if (s.id === '__prop') return acceptProp(); showCard(s, b, true); };
-  V.st.onSpotDbl = s => { if (s.id !== '__prop') walkTo(p, P(s.id)); };
+  V.st.onSpot = (s, b, onName) => { if (s.id === '__prop') return acceptProp(); if (onName) showCard(s, b, true); else walkTo(p, P(s.id)); };
   V.st.onSpotDrag = () => hideCard(true);
   V.st.onSpotMove = (s, { lon, lat }) => { const q = P(s.id); if (!q) return; setArrow(p, q, lon, lat); S.oYaw = V.st.yaw; S.oMsg = `Point « ${q.name} » déplacé.`; renderOrient(); renderNav(); };
   V.st.onPick = ({ lon, lat, cx, cy }) => {
     if (back) { setArrow(p, back, lon, lat); S.oBack = null; S.oYaw = V.st.yaw; backDone(p, back, `Flèche vers « ${back.name} » posée.`); return; }
+    const mv = S.oMove && P(S.oMove);
+    if (mv) { S.oMove = null; setArrow(p, mv, lon, lat); S.oYaw = V.st.yaw; S.oMsg = `Point « ${mv.name} » déplacé.`; renderOrient(); renderNav(); return; }
     if (ver) { setArrow(p, ver, lon, lat); S.oYaw = V.st.yaw; S.oMsg = 'Point déplacé.'; renderOrient(); renderNav(); return; }
     openPick(p, lon, lat, cx, cy);
   };
@@ -839,8 +842,9 @@ function showCard(s, b, pin) {
   card.classList.toggle('pin', cardPinned);
   card.innerHTML = `<div class="im" style="background-image:url('${q.thumbURL}')"></div>` +
     `<div class="nm"><b>➜ ${esc(q.name)}</b><small>${esc(q.sector)}</small></div>` +
-    `<div class="bt"><button class="btn pri" data-act="go">➜ Aller</button><button class="btn trash" data-act="del" title="Supprimer ce point" aria-label="Supprimer ce point">${TRASH}</button></div>` +
-    `<p class="hn">✥ Glissez le point pour le déplacer</p>`;
+    (pin ? `<div class="bt"><button class="btn" data-act="move">✥ Déplacer</button><button class="btn trash" data-act="del">${TRASH} Supprimer</button></div>` +
+      `<button class="btn go" data-act="go">➜ Aller dans « ${esc(q.name)} »</button>`
+    : `<p class="hn">Rond : aller · Nom : déplacer ou supprimer</p>`);
   smallPano(q).then(u => { if (cardFor === q.id) { const im = card.querySelector('.im'); im.style.setProperty('--pano', `url("${u}")`); im.classList.add('pano'); } });
   card.hidden = false;
   const r = b.querySelector('.c').getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
@@ -853,6 +857,7 @@ card.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const p = P(S.oSel), q = P(cardFor); hideCard(true); if (!p || !q) return;
   if (b.dataset.act === 'go') return walkTo(p, q);
+  if (b.dataset.act === 'move') { S.oVer = S.oAsk = null; S.oMove = q.id; S.oYaw = V.st.yaw; return renderOrient(); }
   const l = linkOf(p.id, q.id); if (!l) return;
   snap(); S.links.splice(S.links.indexOf(l), 1); saveMeta();
   S.oYaw = V.st.yaw; S.oMsg = `Point vers « ${q.name} » supprimé (et le retour). Annuler le remet.`; renderOrient(); renderNav();
@@ -950,7 +955,7 @@ function verDel() {
 }
 $('#prompt').addEventListener('click', e => {
   const b = e.target.closest('[data-q]'); if (!b) return;
-  ({ yes: askYes, no: askNo, ok: verOk, del: verDel })[b.dataset.q]();
+  ({ yes: askYes, no: askNo, ok: verOk, del: verDel, nomove: () => { S.oMove = null; S.oYaw = V.st.yaw; renderOrient(); } })[b.dataset.q]();
 });
 addEventListener('keydown', e => {
   if (S.view !== 'orient' || e.key !== 'Enter' || pick || e.target.closest('input, textarea, select, button, [contenteditable]') || document.querySelector('dialog[open]')) return;

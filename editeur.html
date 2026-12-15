@@ -268,7 +268,11 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 #spotcard .im.pano{background-image:var(--pano)!important;background-size:200% auto;background-repeat:repeat-x;animation:thpan 9s linear infinite}
 #spotcard .nm{display:flex;align-items:baseline;gap:8px;margin:6px 2px 0}#spotcard .nm b{font-size:16px}#spotcard .nm small{color:var(--mute);font-size:12.5px}
 #spotcard .bt{display:flex;gap:8px;margin-top:8px}#spotcard .bt .pri{flex:1}
-#spotcard .trash{color:#b3261e;display:grid;place-items:center;padding:0 12px}
+#spotcard .bt .btn{flex:1;display:flex;align-items:center;justify-content:center;gap:6px}
+#spotcard .trash{color:#b3261e}
+#spotcard .go{width:100%;margin-top:6px;font-size:14px}
+#slot-orient .spot .l{cursor:pointer;border:1px solid rgb(255 255 255/.6)}#slot-orient .spot .l::after{content:" ▾";opacity:.8}
+#slot-orient .spot .l:hover{background:var(--acc)}
 #spotcard .hn{margin:6px 2px 0;font-size:12.5px;color:var(--mute)}
 #oback b{font-weight:800}
 .prompt .q{font-size:17px;font-weight:700}.prompt .q b{color:inherit;text-decoration:underline}
@@ -320,7 +324,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   </nav>
   <span class="save" id="save"></span>
   <!-- VERSION : à changer à chaque mise à jour de l'éditeur (à retirer à la fin du projet) -->
-  <span class="ver" title="Version de l’éditeur (15 décembre 2026)">Version 24</span>
+  <span class="ver" title="Version de l’éditeur (15 décembre 2026)">Version 25</span>
   <button class="btn sm" id="help" title="Afficher l’aide de cette étape">? Aide</button>
 </header>
 
@@ -396,7 +400,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 </section>
 
 <section class="view" id="v-orient">
-  <p class="lead slim"><b>Étape 2 — Relier.</b> Cliquez dans la photo où l’on voit une autre photo, puis choisissez-la. Point posé : <b>survol</b> = aperçu · <b>glisser</b> = déplacer · <b>clic</b> = Aller ou 🗑 · <b>double-clic</b> = Aller.</p>
+  <p class="lead slim"><b>Étape 2 — Relier.</b> Cliquez dans la photo où l’on voit une autre photo, puis choisissez-la. Point posé : <b>rond</b> = aller dans la photo · <b>nom</b> = déplacer ou supprimer · <b>survol</b> = aperçu.</p>
   <div class="cols3 rel">
     <div class="panel olist">
       <h3>Photos</h3>
