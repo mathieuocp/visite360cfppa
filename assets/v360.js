@@ -54,24 +54,30 @@ window.V360 = (() => {
     const cv = el.querySelector('canvas'), hs = el.querySelector('.hs'), cap = el.querySelector('.vcap'), msg = el.querySelector('.vmsg');
     const gl = cv.getContext('webgl', { antialias: false });
     const st = { auto: 0, yaw: 0, pitch: 0, fov: 80 / D, spots: [], onPick: null, onSpot: null, onView: null, onMove: null, id: null, ok: false };
-    let tex, uRes, uYaw, uPitch, uTh, MAXT = 4096;
+    let tex, tex2, uRes, uYaw, uPitch, uTh, uYaw2, uPitch2, uTh2, uMix, MAXT = 4096;
     if (gl) {
       const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); return s; };
       const prog = gl.createProgram();
       gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));
-      gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision highp float;uniform sampler2D t;uniform vec2 res;uniform float yaw,pitch,th;
-void main(){vec2 n=gl_FragCoord.xy/res*2.-1.;vec3 d=normalize(vec3(n.x*th*res.x/res.y,n.y*th,1.));
-float cp=cos(pitch),sp=sin(pitch);d=vec3(d.x,d.y*cp+d.z*sp,-d.y*sp+d.z*cp);
-float cy=cos(yaw),sy=sin(yaw);d=vec3(d.x*cy+d.z*sy,d.y,-d.x*sy+d.z*cy);
-float lon=atan(d.x,d.z),lat=asin(clamp(d.y,-1.,1.));
-gl_FragColor=texture2D(t,vec2(lon/6.2831853+.5,.5-lat/3.1415927));}`));
+      // deux photos à la fois, chacune avec sa caméra : fondu croisé pendant un déplacement (mixv > 0)
+      gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision highp float;uniform sampler2D t,t2;uniform vec2 res;uniform float yaw,pitch,th,yaw2,pitch2,th2,mixv;
+vec2 uv(vec2 n,float yw,float pt,float tt){vec3 d=normalize(vec3(n.x*tt*res.x/res.y,n.y*tt,1.));
+float cp=cos(pt),sp=sin(pt);d=vec3(d.x,d.y*cp+d.z*sp,-d.y*sp+d.z*cp);
+float cy=cos(yw),sy=sin(yw);d=vec3(d.x*cy+d.z*sy,d.y,-d.x*sy+d.z*cy);
+return vec2(atan(d.x,d.z)/6.2831853+.5,.5-asin(clamp(d.y,-1.,1.))/3.1415927);}
+void main(){vec2 n=gl_FragCoord.xy/res*2.-1.;vec4 a=texture2D(t,uv(n,yaw,pitch,th));
+if(mixv>0.)a=mix(a,texture2D(t2,uv(n,yaw2,pitch2,th2)),mixv);gl_FragColor=a;}`));
       gl.linkProgram(prog); gl.useProgram(prog);
       const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      uRes = gl.getUniformLocation(prog, 'res'); uYaw = gl.getUniformLocation(prog, 'yaw'); uPitch = gl.getUniformLocation(prog, 'pitch'); uTh = gl.getUniformLocation(prog, 'th');
-      tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
-      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      const U = n => gl.getUniformLocation(prog, n);
+      uRes = U('res'); uYaw = U('yaw'); uPitch = U('pitch'); uTh = U('th'); uYaw2 = U('yaw2'); uPitch2 = U('pitch2'); uTh2 = U('th2'); uMix = U('mixv');
+      gl.uniform1i(U('t'), 0); gl.uniform1i(U('t2'), 1); gl.uniform1f(uMix, 0);
+      const mk = () => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x);
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+        return x; };
+      gl.activeTexture(gl.TEXTURE1); tex2 = mk(); gl.activeTexture(gl.TEXTURE0); tex = mk();
       MAXT = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 8192);
     } else msg.textContent = 'WebGL n’est pas disponible dans ce navigateur.';
 
@@ -88,7 +94,10 @@ gl_FragColor=texture2D(t,vec2(lon/6.2831853+.5,.5-lat/3.1415927));}`));
       if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = Math.round(W * r); cv.height = Math.round(H * r); }
       if (gl && st.ok) {
         gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(uRes, cv.width, cv.height);
-        gl.uniform1f(uYaw, st.yaw); gl.uniform1f(uPitch, st.pitch); gl.uniform1f(uTh, Math.tan(st.fov / 2)); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.uniform1f(uYaw, st.yaw); gl.uniform1f(uPitch, st.pitch); gl.uniform1f(uTh, Math.tan(st.fov / 2));
+        const x = st.x; gl.uniform1f(uMix, x ? x.mix : 0);
+        if (x) { gl.uniform1f(uYaw2, x.yaw); gl.uniform1f(uPitch2, x.pitch); gl.uniform1f(uTh2, Math.tan(x.fov / 2)); }
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
       } else if (gl) { gl.clearColor(.05, .06, .07, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
       const th = Math.tan(st.fov / 2), asp = W / H, cy = Math.cos(st.yaw), sy = Math.sin(st.yaw), cp = Math.cos(st.pitch), sp = Math.sin(st.pitch);
       hs.querySelectorAll('.spot').forEach((e, i) => {
@@ -206,12 +215,37 @@ gl_FragColor=texture2D(t,vec2(lon/6.2831853+.5,.5-lat/3.1415927));}`));
         requestAnimationFrame(() => el.classList.remove('fade'));
       } catch (e) { if (my === token) { msg.textContent = 'Impossible de lire cette image.'; el.classList.remove('fade'); } }
     }
+    /* déplacement vers la photo p : la photo de départ avance (zoom) pendant que la photo d'arrivée apparaît
+       en fondu croisé ; celle-ci arrive un peu de loin et finit son approche. yaw2 = regard à l'arrivée. */
+    async function cross(p, { yaw2 = 0, dur = 1500, zoomA = .6, zoomB = 1.3, fovEnd = st.fov } = {}) {
+      if (!gl || !st.ok) return show(p, yaw2);
+      const my = ++token; let c;
+      try { c = await source(p); } catch (e) { if (my === token) msg.textContent = 'Impossible de lire cette image.'; return; }
+      if (my !== token) return;
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.activeTexture(gl.TEXTURE0);
+      setSpots([]); cap.innerHTML = capHTML(p);
+      const fA = st.fov, pA = st.pitch, t0 = performance.now(), auto = st.auto; st.auto = 0;
+      const eIn = u => u * u, eOut = u => 1 - (1 - u) * (1 - u), sm = (a, b, u) => { const v = Math.max(0, Math.min(1, (u - a) / (b - a))); return v * v * (3 - 2 * v); };
+      st.x = { yaw: yaw2, pitch: 0, fov: fovEnd * zoomB, mix: 0 };
+      await new Promise(ok => { const fr = t => {
+        if (my !== token) return ok();
+        const u = Math.min(1, (t - t0) / dur);
+        st.fov = fA * (1 - (1 - zoomA) * eIn(u)); st.pitch = pA * (1 - u);            // on avance dans la photo de départ
+        st.x.fov = fovEnd * (zoomB + (1 - zoomB) * eOut(u));                            // et on finit l'approche dans la photo d'arrivée
+        st.x.mix = sm(.12, .85, u); frame(t);
+        u < 1 ? requestAnimationFrame(fr) : ok(); }; requestAnimationFrame(fr); });
+      st.x = null; st.auto = auto;
+      if (my !== token) return;
+      [tex, tex2] = [tex2, tex];                                                       // la photo d'arrivée devient la photo courante
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex2); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+      st.id = p.id; st.ok = true; st.yaw = yaw2; st.pitch = 0; st.fov = fovEnd; msg.textContent = ''; draw();
+    }
     function setSpots(list) {
       st.spots = list;
       hs.innerHTML = list.map((s, i) => `<button class="spot${s.ghost ? ' ghost' : ''}${s.cls ? ' ' + s.cls : ''}" data-i="${i}" title="${esc(s.label)}"><span class="c"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></span><span class="l">${esc(s.label)}</span></button>`).join('');
       draw();
     }
-    return { el, st, show, setSpots, draw, snapshot: () => { frame(performance.now()); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; try { c.getContext('2d').drawImage(cv, 0, 0); } catch (_) {} return c; },
+    return { el, st, show, cross, setSpots, draw, snapshot: () => { frame(performance.now()); const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; try { c.getContext('2d').drawImage(cv, 0, 0); } catch (_) {} return c; },
       prefetch: p => p && source(p).catch(() => {}), turn: d => { st.yaw = wrapA(st.yaw + d); draw(); }, zoom, forget: id => cache.delete(id),
       pickAt: (x, y) => { const r = cv.getBoundingClientRect(); return pick(x - r.left, y - r.top); },
       mount: slot => { if (el.parentNode !== slot) slot.prepend(el); draw(); } };
