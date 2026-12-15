@@ -35,7 +35,9 @@ window.V360 = (() => {
       const y = n.l[n.side]; if (y != null) return y;
       const o = offset(p); return o != null && placed(n.q) ? wrapA(bearing(p, n.q) - o) : null;
     }
-    const spots = p => nbrs(p).map(n => ({ n, q: n.q, lon: spotLon(p, n), direct: n.l[n.side] != null })).filter(s => s.lon != null);
+    // hauteur du point (radians) : posée dans l'éditeur (la / lb), sinon un peu sous l'horizon
+    const LAT0 = -.28, spotLat = n => n.l[n.side === 'ya' ? 'la' : 'lb'] ?? LAT0;
+    const spots = p => nbrs(p).map(n => ({ n, q: n.q, lon: spotLon(p, n), lat: spotLat(n), direct: n.l[n.side] != null })).filter(s => s.lon != null);
     // regard en arrivant dans q depuis p : dos à l'endroit d'où l'on vient
     function arrive(p, q) {
       const back = nbrs(q).find(m => m.q.id === p.id), y = back && spotLon(q, back);
@@ -138,7 +140,29 @@ gl_FragColor=texture2D(t,vec2(lon/6.2831853+.5,.5-lat/3.1415927));}`));
       const t = el.closest('.vslot') || el;
       try { document.fullscreenElement ? document.exitFullscreen() : t.requestFullscreen().catch(() => {}); } catch (_) {}
     });
-    hs.addEventListener('click', e => { const b = e.target.closest('.spot'); if (b && st.onSpot) st.onSpot(st.spots[+b.dataset.i]); });
+    // éditeur : un point se glisse (st.onSpotMove) ; un clic sans glisser reste un clic
+    let sd = null, swallow = false;
+    hs.addEventListener('pointerdown', e => {
+      const b = e.target.closest('.spot'); if (!b || !st.onSpotMove) return;
+      const s = st.spots[+b.dataset.i]; if (!s || s.fixed) return;
+      const c = b.querySelector('.c').getBoundingClientRect();
+      sd = { b, s, id: e.pointerId, sx: e.clientX, sy: e.clientY, dx: e.clientX - (c.left + c.width / 2), dy: e.clientY - (c.top + c.height / 2), moved: false };
+      b.setPointerCapture(e.pointerId); e.preventDefault();
+    });
+    hs.addEventListener('pointermove', e => {
+      if (!sd || e.pointerId !== sd.id) return;
+      if (!sd.moved && Math.hypot(e.clientX - sd.sx, e.clientY - sd.sy) < 6) return;
+      if (!sd.moved) { sd.moved = true; sd.b.classList.add('drag'); st.onSpotDrag && st.onSpotDrag(sd.s); }
+      const r = cv.getBoundingClientRect(), q = pick(e.clientX - sd.dx - r.left, e.clientY - sd.dy - r.top);
+      sd.s.lon = q.lon; sd.s.lat = Math.max(-1.3, Math.min(1.3, q.lat)); draw();
+    });
+    const sdEnd = e => {
+      if (!sd || e.pointerId !== sd.id) return; const d = sd; sd = null;
+      if (d.moved) { swallow = true; setTimeout(() => swallow = false, 0); d.b.classList.remove('drag'); if (e.type === 'pointerup') st.onSpotMove(d.s, { lon: d.s.lon, lat: d.s.lat }); }
+    };
+    hs.addEventListener('pointerup', sdEnd); hs.addEventListener('pointercancel', sdEnd);
+    hs.addEventListener('click', e => { const b = e.target.closest('.spot'); if (swallow) { swallow = false; return; } if (b && st.onSpot) st.onSpot(st.spots[+b.dataset.i], b); });
+    hs.addEventListener('dblclick', e => { const b = e.target.closest('.spot'); if (b && st.onSpotDbl) st.onSpotDbl(st.spots[+b.dataset.i]); });
     function pick(px, py) {
       const W = cv.clientWidth, H = cv.clientHeight, th = Math.tan(st.fov / 2);
       let x = (px / W * 2 - 1) * th * W / H, y = (1 - py / H * 2) * th, z = 1;

@@ -205,7 +205,7 @@ body.demo.idle{cursor:none}
     <p id="f-addr"></p>
     <p id="f-date"></p>
     <!-- VERSION : à changer à chaque mise à jour (à retirer à la fin du projet) -->
-    <p class="ver" style="opacity:.7;font-size:13px">Version 22</p>
+    <p class="ver" style="opacity:.7;font-size:13px">Version 23</p>
   </div></footer>
 </section>
 
@@ -318,7 +318,7 @@ function goTo(id, yaw) {
   try { history.replaceState(null, '', '#' + p.id); } catch (_) {}
   const shown = V.show(p, yaw);
   const o = G.offset(p) ?? 0, sp = G.spots(p);
-  V.setSpots(sp.map(s => ({ lon: s.lon, lat: -.28, label: s.q.name, id: s.q.id })));
+  V.setSpots(sp.map(s => ({ lon: s.lon, lat: s.lat, label: s.q.name, id: s.q.id })));
   V.st.onSpot = s => { const q = G.P(s.id); goTo(q.id, G.arrive(p, q) ?? undefined); };
   const mm = $('#mini'); mm.hidden = !G.placed(p);
   planHTML(mm, T, planURL, { sel: p.id, nb: sp.map(s => s.q.id), cone: G.offset(p) != null ? V.st.yaw + o : null });

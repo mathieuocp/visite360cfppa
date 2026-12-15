@@ -684,16 +684,27 @@ const oList = () => S.photos;
 const linkOf = (a, b) => S.links.find(l => (l.a === a && l.b === b) || (l.a === b && l.b === a));
 const sideOf = (l, id) => l.a === id ? 'ya' : 'yb';
 const isDone = p => { const ns = nbrs(p); return ns.length > 0 && ns.every(n => G.spotLon(p, n) != null); };
-function setArrow(p, q, lon) {
+const latOf = (l, id) => l.a === id ? 'la' : 'lb';
+function setArrow(p, q, lon, lat = null) {
   snap();
   let l = linkOf(p.id, q.id); if (!l) { l = { a: p.id, b: q.id, ya: null, yb: null }; S.links.push(l); }
-  l[sideOf(l, p.id)] = lon; saveMeta();
+  l[sideOf(l, p.id)] = lon;
+  if (lat == null) delete l[latOf(l, p.id)]; else l[latOf(l, p.id)] = lat;
+  saveMeta();
   return l;
+}
+/* Retour : les photos visitées pendant l'édition (photo et regard), pour revenir d'où l'on vient */
+const oHist = [];
+function leave(id) { if (S.oSel && S.oSel !== id) { oHist.push({ id: S.oSel, yaw: V.st.yaw }); if (oHist.length > 50) oHist.shift(); } }
+function goBack() {
+  let h; while ((h = oHist.pop()) && !P(h.id));
+  if (!h) return;
+  S.oSel = h.id; S.oYaw = h.yaw; S.oBack = null; renderOrient();
 }
 // après une flèche p → q : on va dans q pour la flèche du retour, si elle manque
 function afterArrow(p, q) {
   const l = linkOf(p.id, q.id);
-  if (l[sideOf(l, q.id)] == null) { S.oSel = q.id; S.oBack = p.id; S.oYaw = null; S.oMsg = `Flèche vers « ${q.name} » posée. Vous voici dans « ${q.name} ».`; }
+  if (l[sideOf(l, q.id)] == null) { leave(q.id); S.oSel = q.id; S.oBack = p.id; S.oYaw = null; S.oMsg = `Flèche vers « ${q.name} » posée. Vous voici dans « ${q.name} ».`; }
   else S.oMsg = `Flèche vers « ${q.name} » posée.`;
   renderOrient(); renderNav();
 }
@@ -754,7 +765,7 @@ document.addEventListener('pointerover', e => {
   b.dataset.pan = '1'; smallPano(q).then(u => { b.style.setProperty('--pano', `url("${u}")`); b.classList.add('pano'); });
 });
 function renderOrient() {
-  coachSoon(); closePick();
+  coachSoon(); closePick(); hideCard(true);
   V.mount($('#slot-orient'));
   if (!P(S.oSel)) S.oSel = (S.photos.find(p => !nbrs(p).length) || S.photos[0])?.id || null;
   const p = P(S.oSel);
@@ -771,32 +782,80 @@ function renderOrient() {
   const back = P(S.oBack), msg = S.oMsg ? esc(S.oMsg) + '<br>' : ''; S.oMsg = '';
   $('#prompt').innerHTML = back
     ? `${msg}Tournez dans la photo et <b>cliquez où se trouve « ${esc(back.name)} »</b>, l’endroit d’où vous venez.`
-    : `${msg}Vous êtes dans <b>« ${esc(p.name)} »</b>. Tournez dans la photo. Quand vous voyez l’endroit d’une autre photo (une porte, un corridor, le trépied), <b>cliquez dessus</b>, puis choisissez la photo. Cliquez une flèche pour y aller.`;
+    : `${msg}Vous êtes dans <b>« ${esc(p.name)} »</b>. Quand vous voyez l’endroit d’une autre photo (porte, corridor, trépied), <b>cliquez dessus</b>, puis choisissez la photo.`;
   // flèche du retour proposée : si l'on sait déjà où devrait être « back », on la montre ; un clic sur Accepter la pose
   prop = back ? guessLon(p, back) : null;
   if (prop) { prop.p = p; prop.q = back;
     $('#prompt').innerHTML = `${msg}Flèche vers « ${esc(back.name)} » proposée d’après ${prop.why}. <b>Si elle pointe au bon endroit, cliquez Accepter</b> (ou la touche Entrée). Sinon, cliquez où se trouve « ${esc(back.name)} ».`; }
   $('#oskip').hidden = !back; $('#oaccept').hidden = !prop;
+  const hb = [...oHist].reverse().find(h => P(h.id));
+  $('#oback').disabled = !hb; $('#oback').innerHTML = hb ? `◀ Retour : <b>${esc(P(hb.id).name)}</b>` : '◀ Retour';
   V.show(p, prop ? prop.lon : S.oYaw ?? undefined); S.oYaw = null;
   const sp = G.spots(p).filter(s => !prop || s.q.id !== back.id);
-  V.setSpots(sp.map(s => ({ lon: s.lon, lat: -.28, label: s.q.name, id: s.q.id, ghost: !s.direct }))
-    .concat(prop ? [{ lon: prop.lon, lat: -.28, label: `${back.name} ? Accepter`, id: '__prop', cls: 'prop' }] : []));
-  V.st.onSpot = s => { if (s.id === '__prop') return acceptProp(); const q = P(s.id); walkTo(p, q); };
-  V.st.onPick = ({ lon, cx, cy }) => {
-    if (back) { setArrow(p, back, lon); S.oBack = null; S.oMsg = `Flèche vers « ${back.name} » posée. Continuez : cherchez la prochaine photo.`; renderOrient(); renderNav(); return; }
-    openPick(p, lon, cx, cy);
+  V.setSpots(sp.map(s => ({ lon: s.lon, lat: s.lat, label: s.q.name, id: s.q.id, ghost: !s.direct }))
+    .concat(prop ? [{ lon: prop.lon, lat: -.28, label: `${back.name} ? Accepter`, id: '__prop', cls: 'prop', fixed: true }] : []));
+  V.st.onSpot = (s, b) => { if (s.id === '__prop') return acceptProp(); showCard(s, b, true); };
+  V.st.onSpotDbl = s => { if (s.id !== '__prop') walkTo(p, P(s.id)); };
+  V.st.onSpotDrag = () => hideCard(true);
+  V.st.onSpotMove = (s, { lon, lat }) => { const q = P(s.id); if (!q) return; setArrow(p, q, lon, lat); S.oYaw = V.st.yaw; S.oMsg = `Point « ${q.name} » déplacé.`; renderOrient(); renderNav(); };
+  V.st.onPick = ({ lon, lat, cx, cy }) => {
+    if (back) { setArrow(p, back, lon, lat); S.oBack = null; S.oMsg = `Flèche vers « ${back.name} » posée. Continuez : cherchez la prochaine photo.`; renderOrient(); renderNav(); return; }
+    openPick(p, lon, lat, cx, cy);
   };
   // flèches de cette photo
   const ns = nbrsSorted(p);
   $('#olinks').innerHTML = ns.length ? ns.map(n => {
     const has = n.l[n.side] != null;
     return `<div class="lk" data-id="${n.q.id}"><b title="${esc(n.q.name)}">${esc(n.q.name)}</b><span class="st${has ? ' ok' : ''}">${has ? 'posée ✓' : 'à poser'}</span>` +
-      `<button data-act="go" title="Aller dans cette photo">Aller</button><button data-act="re" title="Cliquer de nouveau dans la vue où on la voit">Replacer</button><button data-act="del" title="Effacer ce lien (dans les deux sens)">✕</button></div>`;
+      `<button data-act="go" title="Aller dans cette photo">➜ Aller</button>${has ? '' : '<button data-act="re" title="Cliquer dans la vue où on la voit">Poser</button>'}<button data-act="del" class="trash" title="Supprimer ce lien (dans les deux sens)" aria-label="Supprimer">${TRASH}</button></div>`;
   }).join('') : '<p class="hint">Aucune flèche pour l’instant.</p>';
   $('#ostrip').innerHTML = candHTML(p);
   sp.forEach(s => V.prefetch(s.q));
 }
 let prop = null;                              // flèche du retour proposée { p, q, lon, why }
+/* fiche d'un point de la vue : au survol (après un court délai) ou au clic (elle reste).
+   Elle montre la photo où mène le point, pour vérifier que c'est la bonne. */
+const TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+const card = Object.assign(document.createElement('div'), { id: 'spotcard', hidden: true });
+document.body.append(card);
+let cardFor = null, cardPinned = false, cardT = 0;
+function showCard(s, b, pin) {
+  const p = P(S.oSel), q = P(s.id); if (!p || !q || !b) return;
+  clearTimeout(cardT); cardFor = s.id; cardPinned = !!pin;
+  card.classList.toggle('pin', cardPinned);
+  card.innerHTML = `<div class="im" style="background-image:url('${q.thumbURL}')"></div>` +
+    `<div class="nm"><b>➜ ${esc(q.name)}</b><small>${esc(q.sector)}</small></div>` +
+    `<div class="bt"><button class="btn pri" data-act="go">➜ Aller</button><button class="btn trash" data-act="del" title="Supprimer ce point" aria-label="Supprimer ce point">${TRASH}</button></div>` +
+    `<p class="hn">✥ Glissez le point pour le déplacer</p>`;
+  smallPano(q).then(u => { if (cardFor === q.id) { const im = card.querySelector('.im'); im.style.setProperty('--pano', `url("${u}")`); im.classList.add('pano'); } });
+  card.hidden = false;
+  const r = b.querySelector('.c').getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
+  let top = r.top - h - 10; if (top < 8) top = r.bottom + 10;
+  card.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+  card.style.top = Math.max(8, Math.min(innerHeight - h - 8, top)) + 'px';
+}
+function hideCard(force) { clearTimeout(cardT); if (!force && cardPinned) return; card.hidden = true; cardFor = null; cardPinned = false; }
+card.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const p = P(S.oSel), q = P(cardFor); hideCard(true); if (!p || !q) return;
+  if (b.dataset.act === 'go') return walkTo(p, q);
+  const l = linkOf(p.id, q.id); if (!l) return;
+  snap(); S.links.splice(S.links.indexOf(l), 1); saveMeta();
+  S.oYaw = V.st.yaw; S.oMsg = `Point vers « ${q.name} » supprimé (et le retour). Annuler le remet.`; renderOrient(); renderNav();
+});
+card.addEventListener('pointerenter', () => clearTimeout(cardT));
+card.addEventListener('pointerleave', () => { if (!cardPinned) cardT = setTimeout(() => hideCard(), 250); });
+$('#slot-orient').addEventListener('pointerover', e => {
+  const b = e.target.closest('.spot'); if (!b || b.classList.contains('prop') || b.classList.contains('drag') || e.buttons) return;
+  const s = V.st.spots[+b.dataset.i]; if (!s || (cardPinned && cardFor === s.id)) return;
+  clearTimeout(cardT); cardT = setTimeout(() => showCard(s, b, false), 350);
+});
+$('#slot-orient').addEventListener('pointerout', e => {
+  const b = e.target.closest('.spot'); if (!b || b.contains(e.relatedTarget)) return;
+  clearTimeout(cardT); if (!cardPinned) cardT = setTimeout(() => hideCard(), 250);
+});
+document.addEventListener('pointerdown', e => { if (cardPinned && !e.target.closest('#spotcard, #slot-orient .spot')) hideCard(true); }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && !card.hidden) hideCard(true); });
 function acceptProp() {
   if (!prop) return; const { p, q, lon } = prop; prop = null;
   setArrow(p, q, lon); S.oBack = null; S.oMsg = `Flèche vers « ${q.name} » acceptée. Continuez : cherchez la prochaine photo.`;
@@ -808,14 +867,14 @@ addEventListener('keydown', e => {
 });
 function walkTo(p, q) {
   const l = linkOf(p.id, q.id);
-  S.oSel = q.id; S.oYaw = G.arrive(p, q);
+  leave(q.id); S.oSel = q.id; S.oYaw = G.arrive(p, q);
   if (l && l[sideOf(l, q.id)] == null) S.oBack = p.id; else S.oBack = null;
   renderOrient();
 }
 /* petite fenêtre « Quelle photo voyez-vous là ? » */
 let pick = null;
-function openPick(p, lon, cx, cy) {
-  pick = { p, lon };
+function openPick(p, lon, lat, cx, cy) {
+  pick = { p, lon, lat };
   const m = $('#pickmenu');
   m.innerHTML = `<button class="x" aria-label="Fermer">✕</button><h4>Quelle photo voyez-vous là ?</h4><div class="grid">${candHTML(p, lon)}</div>`;
   m.hidden = false;
@@ -827,8 +886,8 @@ function closePick() { pick = null; const m = $('#pickmenu'); if (m) m.hidden = 
 $('#pickmenu').addEventListener('click', e => {
   if (e.target.closest('.x')) return closePick();
   const b = e.target.closest('.th'); if (!b || !pick) return;
-  const { p, lon } = pick, q = P(b.dataset.id); closePick();
-  setArrow(p, q, lon); afterArrow(p, q);
+  const { p, lon, lat } = pick, q = P(b.dataset.id); closePick();
+  setArrow(p, q, lon, lat); afterArrow(p, q);
 });
 document.addEventListener('pointerdown', e => { if (pick && !e.target.closest('#pickmenu') && !e.target.closest('#slot-orient canvas')) closePick(); }, true);
 addEventListener('keydown', e => { if (e.key === 'Escape' && pick) closePick(); });
@@ -844,7 +903,7 @@ oslot.addEventListener('dragleave', () => oslot.classList.remove('dropok'));
 oslot.addEventListener('drop', e => {
   oslot.classList.remove('dropok');
   const id = e.dataTransfer.getData('text/v360-photo'), p = P(S.oSel), q = P(id); if (!p || !q || p.id === q.id) return;
-  e.preventDefault(); setArrow(p, q, V.pickAt(e.clientX, e.clientY).lon); afterArrow(p, q);
+  e.preventDefault(); const at = V.pickAt(e.clientX, e.clientY); setArrow(p, q, at.lon, at.lat); afterArrow(p, q);
 });
 $('#olinks').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
@@ -853,9 +912,13 @@ $('#olinks').addEventListener('click', e => {
   else if (b.dataset.act === 're') { S.oBack = q.id; S.oMsg = `On replace la flèche vers « ${q.name} ».`; renderOrient(); }
   else if (b.dataset.act === 'del') { snap(); S.links.splice(S.links.indexOf(l), 1); saveMeta(); S.oMsg = `Le lien entre « ${p.name} » et « ${q.name} » est effacé (dans les deux sens). Annuler le remet.`; renderOrient(); renderNav(); }
 });
-$('#olist').addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) { S.oSel = c.dataset.id; S.oBack = null; renderOrient(); } });
+$('#olist').addEventListener('click', e => { const c = e.target.closest('[data-id]'); if (c) { leave(c.dataset.id); S.oSel = c.dataset.id; S.oBack = null; renderOrient(); } });
 $('#oskip').addEventListener('click', () => { S.oBack = null; S.oMsg = 'D’accord : pas de flèche de retour ici.'; renderOrient(); });
 $('#oundo').addEventListener('click', () => undo());
+$('#oback').addEventListener('click', goBack);
+addEventListener('keydown', e => {
+  if (S.view === 'orient' && e.key === 'Backspace' && !e.target.closest('input, textarea, select, [contenteditable]') && !document.querySelector('dialog[open]')) { e.preventDefault(); goBack(); }
+});
 
 /* ---------- étape Aperçu ---------- */
 function renderApercu() {
@@ -873,7 +936,7 @@ function goTo(id, yaw) {
   const mm = $('#vmini');
   if (!p) { V.setSpots([]); mm.style.display = 'none'; return; }
   const o = offset(p), sp = G.spots(p);
-  V.setSpots(sp.map(s => ({ lon: s.lon, lat: -.28, label: s.q.name, id: s.q.id })));
+  V.setSpots(sp.map(s => ({ lon: s.lon, lat: s.lat, label: s.q.name, id: s.q.id })));
   V.st.onSpot = s => { const q = P(s.id); C.tried = true; goTo(q.id, G.arrive(p, q)); coachSoon(); };
   mm.style.display = placed(p) ? '' : 'none';
   planHTML(mm, S, S.planURL, { sel: p.id, nb: sp.map(s => s.q.id), cone: o != null ? V.st.yaw + o : null });
@@ -940,7 +1003,7 @@ function tourJSON() {
     plan: S.planBlob ? `plan.${extOf(S.planBlob)}` : null,
     sketch: S.sketch.length ? S.sketch : undefined,
     photos: pub().map(p => ({ id: p.id, name: p.name, sector: p.sector, file: `photos/${p.id}.jpg`, x: p.x, y: p.y, h: p.h ?? undefined })),
-    links: S.links.filter(l => P(l.a) && P(l.b) && !P(l.a).demo && !P(l.b).demo).map(({ a, b, ya, yb }) => ({ a, b, ya, yb })),
+    links: S.links.filter(l => P(l.a) && P(l.b) && !P(l.a).demo && !P(l.b).demo).map(({ a, b, ya, yb, la, lb }) => ({ a, b, ya, yb, ...(la != null && { la }), ...(lb != null && { lb }) })),
   };
 }
 const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });

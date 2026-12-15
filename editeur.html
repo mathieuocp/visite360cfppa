@@ -245,7 +245,9 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 #coach .coff[hidden]{display:none}
 
 /* étape Relier */
-.cols3.rel{grid-template-columns:220px minmax(0,1fr) 280px}
+.cols3.rel{grid-template-columns:220px minmax(0,1fr) clamp(300px,24vw,470px)}
+@media(max-width:1100px){.cols3.rel{grid-template-columns:minmax(0,1fr) 340px}}
+@media(max-width:860px){.cols3.rel{grid-template-columns:minmax(0,1fr)}}
 .olist button .nl{margin-left:auto;font-size:12px;font-weight:700;color:var(--muted,#777)}
 .olist button.none::before{background:var(--acc)}
 #olinks .lk{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid var(--line);font-size:14.5px}
@@ -254,7 +256,21 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 #olinks .st{font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--grid)}
 #olinks .st.ok{background:color-mix(in srgb,var(--ok) 22%,transparent)}
 #olinks button{border:1px solid var(--line);background:var(--paper);border-radius:7px;min-height:30px;padding:0 8px;cursor:pointer;font:inherit;font-size:13px}
-#ostrip{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:46vh;overflow:auto}
+#ostrip{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:62vh;overflow:auto}
+#ostrip .th{font-size:14px}
+#olinks button.trash{display:grid;place-items:center;color:#b3261e}
+#slot-orient .spot.ghost{pointer-events:auto}
+#slot-orient .spot{cursor:grab;touch-action:none}
+#slot-orient .spot.drag{cursor:grabbing}#slot-orient .spot.drag .c{transform:scale(1.15);box-shadow:0 0 0 4px var(--acc),0 6px 18px rgb(0 0 0/.5)}
+#spotcard{position:fixed;z-index:61;width:300px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgb(0 0 0/.35);padding:8px}
+#spotcard.pin{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc),0 10px 30px rgb(0 0 0/.35)}
+#spotcard .im{width:100%;aspect-ratio:2/1;border-radius:8px;background:#222 center/cover no-repeat}
+#spotcard .im.pano{background-image:var(--pano)!important;background-size:200% auto;background-repeat:repeat-x;animation:thpan 9s linear infinite}
+#spotcard .nm{display:flex;align-items:baseline;gap:8px;margin:6px 2px 0}#spotcard .nm b{font-size:16px}#spotcard .nm small{color:var(--mute);font-size:12.5px}
+#spotcard .bt{display:flex;gap:8px;margin-top:8px}#spotcard .bt .pri{flex:1}
+#spotcard .trash{color:#b3261e;display:grid;place-items:center;padding:0 12px}
+#spotcard .hn{margin:6px 2px 0;font-size:12.5px;color:var(--mute)}
+#oback b{font-weight:800}
 #ostrip .sech{grid-column:1/-1;margin:6px 0 0;font-size:12px;font-weight:800;text-transform:uppercase;opacity:.7}
 .th{display:flex;flex-direction:column;border:2px solid var(--line);border-radius:8px;overflow:hidden;background:var(--paper);padding:0;cursor:grab;font:inherit;font-size:12.5px;text-align:left}
 .th .im{width:100%;aspect-ratio:2/1;display:block;pointer-events:none;background:#222 center/cover no-repeat}
@@ -292,7 +308,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
   </nav>
   <span class="save" id="save"></span>
   <!-- VERSION : à changer à chaque mise à jour de l'éditeur (à retirer à la fin du projet) -->
-  <span class="ver" title="Version de l’éditeur (14 décembre 2026)">Version 22</span>
+  <span class="ver" title="Version de l’éditeur (14 décembre 2026)">Version 23</span>
   <button class="btn sm" id="help" title="Afficher l’aide de cette étape">? Aide</button>
 </header>
 
@@ -368,7 +384,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
 </section>
 
 <section class="view" id="v-orient">
-  <p class="lead slim"><b>Étape 2 — Relier.</b> Dans la photo, cliquez où vous voyez l’endroit d’une autre photo (une porte, un corridor, le trépied), puis choisissez cette photo : la flèche se pose là.</p>
+  <p class="lead slim"><b>Étape 2 — Relier.</b> Cliquez dans la photo où l’on voit une autre photo, puis choisissez-la. Point posé : <b>survol</b> = aperçu · <b>glisser</b> = déplacer · <b>clic</b> = Aller ou 🗑 · <b>double-clic</b> = Aller.</p>
   <div class="cols3 rel">
     <div class="panel olist">
       <h3>Photos</h3>
@@ -380,6 +396,7 @@ background:conic-gradient(from -35deg,color-mix(in srgb,var(--acc) 50%,transpare
       <div class="prompt" id="prompt"></div>
       <div class="vslot" id="slot-orient"></div>
       <div class="navrow">
+        <button class="btn" id="oback" disabled title="Revenir à la photo précédente (touche ⌫)">◀ Retour</button>
         <button class="btn" id="oundo" disabled title="Ctrl+Z">↶ Annuler</button>
         <button class="btn pri" id="oaccept" hidden title="Touche Entrée">✓ Accepter la flèche proposée</button>
         <button class="btn" id="oskip" hidden>Je ne la vois pas : passer</button>
