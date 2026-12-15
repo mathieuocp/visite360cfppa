@@ -1,0 +1,254 @@
+{
+ "version": 2,
+ "title": "Test visite 12-15",
+ "published": "2026-12-15T21:07:46.502Z",
+ "updated": "2026-12-15T21:07:46.502Z",
+ "planA": 2.395348837209302,
+ "site": {},
+ "groups": [
+  {
+   "name": "AC GS",
+   "secteur": "Autres lieux",
+   "desc": "",
+   "url": ""
+  }
+ ],
+ "plan": null,
+ "photos": [
+  {
+   "id": "mxjgs5eh4bic8g",
+   "name": "AC_GS_01",
+   "sector": "AC GS",
+   "file": "photos/mxjgs5eh4bic8g.jpg",
+   "x": null,
+   "y": null,
+   "h": 2.7270774888733578
+  },
+  {
+   "id": "mxjgs5kn9qvswx",
+   "name": "AC_GS_02",
+   "sector": "AC GS",
+   "file": "photos/mxjgs5kn9qvswx.jpg",
+   "x": null,
+   "y": null,
+   "h": 0.6326815875318355
+  },
+  {
+   "id": "mxjgs5q8zcvjaw",
+   "name": "AC_GS_03",
+   "sector": "AC GS",
+   "file": "photos/mxjgs5q8zcvjaw.jpg",
+   "x": null,
+   "y": null
+  },
+  {
+   "id": "mxjgs5w5mais27",
+   "name": "AC_GS_04",
+   "sector": "AC GS",
+   "file": "photos/mxjgs5w5mais27.jpg",
+   "x": null,
+   "y": null,
+   "h": 0.26907181494588245
+  },
+  {
+   "id": "mxjgs627u5o2aa",
+   "name": "AC_GS_05",
+   "sector": "AC GS",
+   "file": "photos/mxjgs627u5o2aa.jpg",
+   "x": null,
+   "y": null
+  },
+  {
+   "id": "mxjgs68s6cwgcn",
+   "name": "AC_GS_06",
+   "sector": "AC GS",
+   "file": "photos/mxjgs68s6cwgcn.jpg",
+   "x": null,
+   "y": null,
+   "h": -0.20289452554434081
+  },
+  {
+   "id": "mxjgs6f12k0w4a",
+   "name": "AC_GS_07",
+   "sector": "AC GS",
+   "file": "photos/mxjgs6f12k0w4a.jpg",
+   "x": null,
+   "y": null
+  },
+  {
+   "id": "mxjgs6lh7zr64f",
+   "name": "AC_GS_08",
+   "sector": "AC GS",
+   "file": "photos/mxjgs6lh7zr64f.jpg",
+   "x": null,
+   "y": null
+  },
+  {
+   "id": "mxjgs6rz6pfld3",
+   "name": "AC_GS_09",
+   "sector": "AC GS",
+   "file": "photos/mxjgs6rz6pfld3.jpg",
+   "x": null,
+   "y": null
+  },
+  {
+   "id": "mxjgs6yjkj1ikv",
+   "name": "AC_GS_10",
+   "sector": "AC GS",
+   "file": "photos/mxjgs6yjkj1ikv.jpg",
+   "x": null,
+   "y": null
+  },
+  {
+   "id": "mxjgs7627ygzhk",
+   "name": "AC_GS_11",
+   "sector": "AC GS",
+   "file": "photos/mxjgs7627ygzhk.jpg",
+   "x": null,
+   "y": null
+  },
+  {
+   "id": "mxjgs7cr7bi9f3",
+   "name": "AC_GS_12",
+   "sector": "AC GS",
+   "file": "photos/mxjgs7cr7bi9f3.jpg",
+   "x": null,
+   "y": null
+  },
+  {
+   "id": "mxjgs7ikrgn4p1",
+   "name": "AC_GS_13",
+   "sector": "AC GS",
+   "file": "photos/mxjgs7ikrgn4p1.jpg",
+   "x": null,
+   "y": null
+  }
+ ],
+ "links": [
+  {
+   "a": "mxjgs7627ygzhk",
+   "b": "mxjgs7cr7bi9f3",
+   "ya": 3.007564083009515,
+   "yb": 0.031199592633496656,
+   "la": -0.022960551312717323,
+   "lb": -0.03847783490057744
+  },
+  {
+   "a": "mxjgs7cr7bi9f3",
+   "b": "mxjgs7ikrgn4p1",
+   "ya": -3.1156726435674784,
+   "yb": 0.8615965620405738,
+   "la": 0.004297638245595096,
+   "lb": -0.10757998537925989
+  },
+  {
+   "a": "mxjgs7ikrgn4p1",
+   "b": "mxjgs68s6cwgcn",
+   "ya": 2.6892463469147208,
+   "yb": -2.400182477835904,
+   "la": -0.05027214143321222,
+   "lb": -0.0077990000671274255
+  },
+  {
+   "a": "mxjgs68s6cwgcn",
+   "b": "mxjgs5eh4bic8g",
+   "ya": 0.27661116525475954,
+   "yb": -3.134501550844941,
+   "la": 0.10501466771438074,
+   "lb": -0.17108861027060676
+  },
+  {
+   "a": "mxjgs5w5mais27",
+   "b": "mxjgs5q8zcvjaw",
+   "ya": -2.9545609666083044,
+   "yb": -0.007194180254389203,
+   "la": -0.04774278565205132,
+   "lb": -0.15389898095911014
+  },
+  {
+   "a": "mxjgs627u5o2aa",
+   "b": "mxjgs5q8zcvjaw",
+   "ya": 2.8795954668721673,
+   "yb": null,
+   "la": -0.02704368343905155
+  },
+  {
+   "a": "mxjgs6lh7zr64f",
+   "b": "mxjgs6f12k0w4a",
+   "ya": -2.0248448400325447,
+   "yb": 0.3356366838648679,
+   "la": -0.08864443391896207,
+   "lb": -0.05983513571238082
+  },
+  {
+   "a": "mxjgs6yjkj1ikv",
+   "b": "mxjgs6rz6pfld3",
+   "ya": 0.09926189211622333,
+   "yb": 3.0688854549837936,
+   "la": -0.01929410442013798,
+   "lb": 0.0080757691362634
+  },
+  {
+   "a": "mxjgs6rz6pfld3",
+   "b": "mxjgs6lh7zr64f",
+   "ya": 0.8034656265207095,
+   "yb": 3.071377953550765,
+   "la": -0.0032231839835658365,
+   "lb": -0.020323863641881632
+  },
+  {
+   "a": "mxjgs6f12k0w4a",
+   "b": "mxjgs5kn9qvswx",
+   "ya": 3.025657474638142,
+   "yb": -0.23734237620168008,
+   "la": -0.013519231707654742,
+   "lb": -0.13931436803710207
+  },
+  {
+   "a": "mxjgs6lh7zr64f",
+   "b": "mxjgs5kn9qvswx",
+   "ya": -2.697738797223196,
+   "yb": null,
+   "la": 0.002434840335988851
+  },
+  {
+   "a": "mxjgs5eh4bic8g",
+   "b": "mxjgs5kn9qvswx",
+   "ya": 0.13257527091817392,
+   "yb": -2.2303269136136743,
+   "la": 0.2587767270209505,
+   "lb": -0.4613012328640941
+  },
+  {
+   "a": "mxjgs68s6cwgcn",
+   "b": "mxjgs5w5mais27",
+   "ya": 0.8799885876236545,
+   "yb": 0.11979522076874109,
+   "la": -0.07036032098972093,
+   "lb": -0.014075695349122645
+  },
+  {
+   "a": "mxjgs5q8zcvjaw",
+   "b": "mxjgs6yjkj1ikv",
+   "ya": 0.6049480278674517,
+   "yb": -1.7036819470836646,
+   "la": 0.3526243468212987,
+   "lb": -0.105993357838098
+  },
+  {
+   "a": "mxjgs6f12k0w4a",
+   "b": "mxjgs6yjkj1ikv",
+   "ya": 1.924624125176846,
+   "yb": null,
+   "la": 0.07806874438447951
+  },
+  {
+   "a": "mxjgs6rz6pfld3",
+   "b": "mxjgs6f12k0w4a",
+   "ya": -0.2697588990119994,
+   "yb": 2.170706098055357,
+   "la": -0.0988520700389443,
+   "lb": -0.0775728636312821
+  }
+ ]
+}
