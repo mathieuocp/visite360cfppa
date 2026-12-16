@@ -473,7 +473,7 @@ async function demoShow(k, from) {
   const lastWalk = demo.walk; demo.walk = demo.kf.walk;
   // passage d'une photo à l'autre : on avance et la suivante arrive en fondu croisé (simple fondu si elles ne sont pas reliées)
   const zoom = lastWalk && !reduce;
-  if (from != null) await V.cross(p, { yaw2: demo.kf.y0, fovEnd: 80 * Math.PI / 180, dur: zoom ? 1700 : 1400, zoomA: zoom ? .7 : 1, zoomB: zoom ? 1.3 : 1 });
+  if (from != null) await V.cross(p, { yaw2: demo.kf.y0, pitch2: -3 * Math.PI / 180, fovEnd: 80 * Math.PI / 180, dur: zoom ? 1700 : 1400, zoomA: zoom ? .7 : 1, zoomB: zoom ? 1.3 : 1 });
   if (!demo) return;
   await goTo(p.id, demo.kf.y0);
   if (!demo) return;

@@ -217,8 +217,8 @@ if(mixv>0.)a=mix(a,texture2D(t2,uv(n,yaw2,pitch2,th2)),mixv);gl_FragColor=a;}`))
     }
     /* déplacement vers la photo p : la photo de départ avance (zoom) pendant que la photo d'arrivée apparaît
        en fondu croisé ; celle-ci arrive un peu de loin et finit son approche. yaw2 = regard à l'arrivée. */
-    async function cross(p, { yaw2 = 0, dur = 1500, zoomA = .6, zoomB = 1.3, fovEnd = st.fov } = {}) {
-      if (!gl || !st.ok) return show(p, yaw2);
+    async function cross(p, { yaw2 = 0, pitch2 = 0, dur = 1500, zoomA = .6, zoomB = 1.3, fovEnd = st.fov } = {}) {
+      if (!gl || !st.ok) { await show(p, yaw2); st.pitch = pitch2; st.fov = fovEnd; draw(); return; }
       const my = ++token; let c;
       try { c = await source(p); } catch (e) { if (my === token) msg.textContent = 'Impossible de lire cette image.'; return; }
       if (my !== token) return;
@@ -226,7 +226,7 @@ if(mixv>0.)a=mix(a,texture2D(t2,uv(n,yaw2,pitch2,th2)),mixv);gl_FragColor=a;}`))
       setSpots([]); cap.innerHTML = capHTML(p);
       const fA = st.fov, pA = st.pitch, auto = st.auto; st.auto = 0;
       const eIn = u => u * u, eOut = u => 1 - (1 - u) * (1 - u), sm = (a, b, u) => { const v = Math.max(0, Math.min(1, (u - a) / (b - a))); return v * v * (3 - 2 * v); };
-      st.x = { yaw: yaw2, pitch: 0, fov: fovEnd * zoomB, mix: .001 };
+      st.x = { yaw: yaw2, pitch: pitch2, fov: fovEnd * zoomB, mix: .001 };
       // la carte graphique reçoit la grande photo au premier dessin : on la dessine une fois, puis on attend deux images
       frame(performance.now()); gl.finish();
       await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
@@ -244,7 +244,7 @@ if(mixv>0.)a=mix(a,texture2D(t2,uv(n,yaw2,pitch2,th2)),mixv);gl_FragColor=a;}`))
       if (my !== token) return;
       [tex, tex2] = [tex2, tex];                                                       // la photo d'arrivée devient la photo courante
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex2); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
-      st.id = p.id; st.ok = true; st.yaw = yaw2; st.pitch = 0; st.fov = fovEnd; msg.textContent = ''; draw();
+      st.id = p.id; st.ok = true; st.yaw = yaw2; st.pitch = pitch2; st.fov = fovEnd; msg.textContent = ''; draw();
     }
     function setSpots(list) {
       st.spots = list;
