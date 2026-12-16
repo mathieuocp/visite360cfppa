@@ -145,7 +145,17 @@ dl.info dt{font-weight:700}dl.info dd{margin:0}
 .xfade{position:fixed;inset:0;z-index:2;pointer-events:none}
 .xfade canvas{position:absolute;inset:0;width:100%;height:100%;transition:opacity 1.3s ease,transform 1.5s ease;transform-origin:50% 55%}
 @media(prefers-reduced-motion:reduce){.xfade canvas{transition:opacity .6s}}
-body.demo .place,body.demo .seq,body.demo .minimap,body.demo .stage .hs,body.demo #b-plan,body.demo #b-help,body.demo #b-menu{display:none}
+body.demo .place,body.demo .seq,body.demo .minimap,body.demo #b-plan,body.demo #b-help,body.demo #b-menu{display:none}
+.stage .spot.next{pointer-events:none}
+.stage .spot.next .c{animation:nxt 1.6s ease-in-out infinite}
+@keyframes nxt{0%,100%{box-shadow:0 0 0 0 rgb(255 255 255/.7),0 4px 14px rgb(0 0 0/.45)}50%{box-shadow:0 0 0 14px rgb(255 255 255/0),0 4px 14px rgb(0 0 0/.45)}}
+.fclick{position:fixed;left:0;top:0;z-index:11;pointer-events:none;opacity:0;transition:opacity .25s}
+.fclick.on{opacity:1}
+.fclick svg{display:block;filter:drop-shadow(0 3px 6px rgb(0 0 0/.55));transition:transform .12s}
+.fclick.press svg{transform:scale(.82)}
+.fclick i{position:absolute;left:-26px;top:-26px;width:52px;height:52px;border-radius:50%;border:3px solid #fff;opacity:0}
+.fclick.press i{animation:rip .6s ease-out}
+@keyframes rip{from{opacity:.9;transform:scale(.4)}to{opacity:0;transform:scale(1.6)}}
 .tcard{position:fixed;left:max(4vw,16px);bottom:120px;z-index:12;max-width:min(640px,calc(100vw - 32px));color:#fff;opacity:0;transform:translateY(12px);transition:opacity .8s,transform .8s;pointer-events:none;text-shadow:0 2px 18px rgb(0 0 0/.55)}
 .tcard.on{opacity:1;transform:none}
 .tcard .s{display:inline-block;font:700 15px "Encode Sans",sans-serif;background:var(--acc);padding:5px 12px;border-radius:4px;text-shadow:none}
@@ -222,6 +232,7 @@ body.demo.idle{cursor:none}
 </div>
 
 <div class="xfade" id="xfade"></div>
+<div class="fclick" id="fclick" aria-hidden="true"><i></i><svg width="34" height="40" viewBox="0 0 24 28"><path d="M4 2l16 14h-7.5l4.2 8.6-3.4 1.6-4.2-8.7L4 22z" fill="#fff" stroke="#1E395D" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
 <div class="tcard" id="tcard"><span class="s" id="tc-s"></span><h2 id="tc-h"></h2><p id="tc-p"></p></div>
 <div class="dbar" id="dbar" role="toolbar" aria-label="Présentation automatique">
   <button class="sb" id="d-pause" aria-label="Pause"><svg class="ico" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><span class="lb">Pause</span></button>
@@ -420,7 +431,7 @@ addEventListener('hashchange', () => { const id = location.hash.slice(1); if (T 
 /* ---------- présentation automatique (mode film) ---------- */
 /* Présentation : en arrivant, on regarde dans le sens de la marche (dos à la photo d'où l'on vient),
    on fait un tour lent pour observer, le tour finit face à la flèche de la photo suivante, puis on avance vers elle. */
-const HOLD = 2000, APPROACH = 1500, MINROT = 5000, ROTV = .4;   // arrêt à l'arrivée, approche (ms) ; tour lent (rad/s)
+const HOLD = 2000, APPROACH = 1500, CLICK = 1300, MINROT = 5000, ROTV = .4;   // arrêt à l'arrivée, approche (ms) ; tour lent (rad/s)
 let DSEQ = [];
 /* ordre de la présentation : on suit les liens (le chemin réel), dans l'ordre des groupes ;
    au bout d'un cul-de-sac, fondu vers la prochaine photo pas encore vue */
@@ -454,7 +465,7 @@ function plan(p, k, prev) {
   if (s) { d = wrapA(s.lon - y0); if (Math.abs(d) < 1.6) d -= (d >= 0 ? 1 : -1) * 2 * Math.PI; }   // sortie droit devant : on fait le tour par l'autre côté
   else d = (k % 2 ? -1 : 1) * 1.4 * Math.PI;
   const rot = Math.max(MINROT, Math.abs(d) / ROTV * 1000);
-  return { y0, d, rot, dur: HOLD + rot + (s ? APPROACH : 800), walk: !!s };
+  return { y0, d, rot, dur: HOLD + rot + (s ? CLICK + APPROACH : 800), walk: !!s, next: s ? s.q.id : null };
 }
 async function demoShow(k, from) {
   const p = DSEQ[k], g = groupOf(p), prev = from != null ? groupOf(DSEQ[from]) : null;
@@ -466,6 +477,9 @@ async function demoShow(k, from) {
   if (!demo) return;
   await goTo(p.id, demo.kf.y0);
   if (!demo) return;
+  // seule la flèche de la prochaine destination reste affichée, avec son nom
+  V.setSpots(V.st.spots.filter(sp => sp.id === demo.kf.next).map(sp => ({ ...sp, cls: 'next' })));
+  fclick(null);
   V.st.fov = 80 * Math.PI / 180; V.st.pitch = -3 * Math.PI / 180; V.draw();
   if (g !== prev) {
     titleCard(g);
@@ -481,13 +495,24 @@ function tick(t) {
   if (demo.paused || demo.loading) { demo.last = t; return; }
   demo.t += Math.min(100, t - demo.last); demo.last = t;
   const kf = demo.kf, dt = demo.t, D = Math.PI / 180, u = Math.min(1, dt / kf.dur);
-  const ur = Math.min(1, Math.max(0, (dt - HOLD) / kf.rot)), ua = kf.walk ? Math.min(1, Math.max(0, (dt - HOLD - kf.rot) / APPROACH)) : 0;
+  const ur = Math.min(1, Math.max(0, (dt - HOLD) / kf.rot)), ua = kf.walk ? Math.min(1, Math.max(0, (dt - HOLD - kf.rot - CLICK) / APPROACH)) : 0;
+  // faux clic : le pointeur va sur la flèche de la destination, clique, puis on avance
+  if (kf.walk) { const uc = (dt - HOLD - kf.rot) / CLICK; fclick(uc >= 0 && ua < .5 ? Math.min(1, uc) : null); }
   V.st.yaw = wrapA(kf.y0 + kf.d * ease(ur));                                  // arrêt, tour lent, face à la sortie
   V.st.fov = (80 - 6 * Math.sin(Math.PI * ur) - 14 * ease(ua)) * D;           // on commence à avancer vers la flèche (zoom)
   V.st.pitch = (-3 + 2 * Math.sin(Math.PI * ur) - 3 * ease(ua)) * D;
   V.draw();
   $('#d-prog').style.width = ((demo.k + u) / DSEQ.length * 100) + '%';
   if (u >= 1) demoNext();
+}
+function fclick(u) {
+  const f = $('#fclick');
+  if (u == null) { f.classList.remove('on', 'press'); return; }
+  const c = document.querySelector('.stage .spot.next .c'); if (!c) return;
+  const r = c.getBoundingClientRect(); if (!r.width) return;
+  const tx = r.left + r.width / 2, ty = r.top + r.height / 2, m = 1 - ease(Math.min(1, u / .6));
+  f.style.transform = `translate(${tx + 150 * m}px,${ty + 110 * m}px)`;
+  f.classList.add('on'); f.classList.toggle('press', u >= .7);
 }
 function demoNext() { if (!demo || demo.loading) return; const from = demo.k; demoShow((demo.k + 1) % DSEQ.length, from); }
 function setPause(on) {
@@ -508,7 +533,7 @@ function startDemo(fromId) {
 function stopDemo() {
   demo = null; document.body.classList.remove('demo', 'idle');
   try { speechSynthesis.cancel(); } catch (_) {}
-  $('#tcard').classList.remove('on'); $('#xfade').replaceChildren();
+  $('#tcard').classList.remove('on'); $('#xfade').replaceChildren(); fclick(null);
   V.st.fov = 80 * Math.PI / 180; V.st.pitch = 0; V.draw();
 }
 function quitDemo() { const id = cur; stopDemo(); enterTour(id); }
