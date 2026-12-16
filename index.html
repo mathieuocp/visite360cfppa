@@ -473,14 +473,14 @@ async function demoShow(k, from) {
   const lastWalk = demo.walk; demo.walk = demo.kf.walk;
   // passage d'une photo à l'autre : on avance et la suivante arrive en fondu croisé (simple fondu si elles ne sont pas reliées)
   const zoom = lastWalk && !reduce;
-  if (from != null) await V.cross(p, { yaw2: demo.kf.y0, pitch2: -3 * Math.PI / 180, fovEnd: 80 * Math.PI / 180, dur: zoom ? 1700 : 1400, zoomA: zoom ? .7 : 1, zoomB: zoom ? 1.3 : 1 });
+  if (from != null) await V.cross(p, { yaw2: demo.kf.y0, pitch2: 0, fovEnd: 80 * Math.PI / 180, dur: zoom ? 1700 : 1400, zoomA: zoom ? .7 : 1, zoomB: zoom ? 1.3 : 1 });
   if (!demo) return;
   await goTo(p.id, demo.kf.y0);
   if (!demo) return;
   // seule la flèche de la prochaine destination reste affichée, avec son nom
   V.setSpots(V.st.spots.filter(sp => sp.id === demo.kf.next).map(sp => ({ ...sp, cls: 'next' })));
   fclick(null);
-  V.st.fov = 80 * Math.PI / 180; V.st.pitch = -3 * Math.PI / 180; V.draw();
+  V.st.fov = 80 * Math.PI / 180; V.st.pitch = 0; V.draw();
   if (g !== prev) {
     titleCard(g);
     const sec = !prev || prev.secteur !== g.secteur ? `${g.secteur}. ` : '';
@@ -499,8 +499,8 @@ function tick(t) {
   // faux clic : le pointeur va sur la flèche de la destination, clique, puis on avance
   if (kf.walk) { const uc = (dt - HOLD - kf.rot) / CLICK; fclick(uc >= 0 && ua < .5 ? Math.min(1, uc) : null); }
   V.st.yaw = wrapA(kf.y0 + kf.d * ease(ur));                                  // arrêt, tour lent, face à la sortie
-  V.st.fov = (80 - 6 * Math.sin(Math.PI * ur) - 14 * ease(ua)) * D;           // on commence à avancer vers la flèche (zoom)
-  V.st.pitch = (-3 + 2 * Math.sin(Math.PI * ur) - 3 * ease(ua)) * D;
+  V.st.fov = (80 - 14 * ease(ua)) * D;           // on commence à avancer vers la flèche (zoom)
+  V.st.pitch = 0;                                                             // la vue reste droite : seulement un zoom
   V.draw();
   $('#d-prog').style.width = ((demo.k + u) / DSEQ.length * 100) + '%';
   if (u >= 1) demoNext();
